@@ -2816,7 +2816,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <input id="wbAngleInput" class="wb-angle-input" placeholder="another version or extra line… (enter to save)" autocomplete="off" />
       <div class="wb-angles" id="wbAngles"></div>
       <div class="wb-label">drafts &amp; working notes</div>
-      <textarea class="notes-canvas wb-pad" id="wbPad" placeholder="alternate tags, rewrites, what it’s really about…"></textarea>
+      <textarea class="notes-canvas wb-pad" id="wbPad" placeholder="Develop the bit…"></textarea>
       <div class="wb-label">tags</div>
       <div class="wb-tags" id="wbTags"></div>
       <div class="wb-foot">
@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.6";
+  var APP_VERSION = "v2.8.7";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -4497,7 +4497,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var pad = document.getElementById("wbPad").value;
     if ((v && v !== b.text) || pad !== (b.workshop || "")) b.touched = Date.now();
     if (v) updatePunchlineText(b,v);
-    b.workshop = pad;
+    var working={text:b.workshop||'',punchlines:b.workshopPunchlines||[]};updatePunchlineText(working,pad);b.workshopPunchlines=working.punchlines;b.workshop = pad;
     var added = Math.max(0, deskWordCount(b.text) - beforeBit) + Math.max(0, deskWordCount(pad) - beforePad);
     if (added) deskTrackWords(added, Date.now());
     var out = save();
@@ -9699,7 +9699,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     deskExpandedEntry=null;closeSwipe();save();render();
   }
   function deskSwipeEntry(entry,kind,card){
-    var shell=el('div','swipe-shell'),grave=el('button','swipe-act swipe-kill','Grave'),develop=el('button','swipe-act swipe-promote','Develop');
+    var shell=el('div','swipe-shell develop-swipe'),grave=el('button','swipe-act swipe-kill','Grave'),develop=el('button','swipe-act swipe-promote','Develop');
     grave.title='Send to grave — recover from the boneyard';grave.setAttribute('aria-label',grave.title);
     grave.onclick=function(event){event.stopPropagation();deskBuryEntry(entry,kind);};
     develop.onclick=function(event){event.stopPropagation();closeSwipe();openWorkbench(entry.id,kind);};
@@ -9952,7 +9952,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     thoughtLists().unshift(list);save();render();
   }
   function thoughtSwipeList(list,card){
-    var shell=el('div','swipe-shell thought-list-swipe');
+    var shell=el('div','swipe-shell thought-list-swipe develop-swipe');
     var remove=el('button','swipe-act swipe-kill','Delete');
     var develop=el('button','swipe-act swipe-promote','Develop');
     remove.type=develop.type='button';
@@ -10200,7 +10200,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var ls=thoughtLists().filter(function(l){return simpleMatches(l,'list');}).sort(function(a,b){return (b.created||0)-(a.created||0);});
     if(deskMaterialFilter==='list'){host.innerHTML='';studioButton(host,'+ New list',function(){deskCaptureMaterial='list';deskRoute('home');deskRenderCaptureTags();deskPersistCapture();});}
     else if(ls.length&&!deskUnifiedEntries().length)host.innerHTML='';
-    ls.forEach(function(l){var c=el('article','bone-card simple-list-card');var star=starToggle(l);c.appendChild(star);var b=el('button','desk-entry');b.appendChild(el('p',null,l.title||'Untitled list'));b.appendChild(el('span','desk-meta','List · '+(l.items||[]).length+' items'+(l.tested?' · Tested':'')));var preview=(l.items||[]).slice(0,3).map(function(x,i){return (i+1)+'. '+x.text;}).join('\n');if(preview)b.appendChild(el('p',null,preview));b.onclick=function(){listOpenId=l.id;deskRoute('lists');};c.appendChild(b);host.appendChild(c);});
+    ls.forEach(function(l){var c=el('article','bone-card simple-list-card');var star=starToggle(l);c.appendChild(star);var b=el('button','desk-entry');b.appendChild(el('p',null,l.title||'Untitled list'));b.appendChild(el('span','desk-meta','List · '+(l.items||[]).length+' items'+(l.tested?' · Tested':'')));var preview=(l.items||[]).slice(0,3).map(function(x,i){return (i+1)+'. '+x.text;}).join('\n');if(preview)b.appendChild(el('p',null,preview));b.onclick=function(){listOpenId=l.id;deskRoute('lists');};c.appendChild(b);host.appendChild(thoughtSwipeList(l,c));});
     if(deskMaterialFilter==='list'&&!ls.length)host.appendChild(el('p','desk-empty','No matching lists.'));
   };
   deskNotebookFilters=function(){
@@ -10216,8 +10216,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   document.querySelector('#deskEntryDetails summary span').textContent='Designations · Topics';var labels=document.querySelectorAll('#deskEntryDetails .desk-wb-detail-label');if(labels[0])labels[0].textContent='Designations';if(labels[1])labels[1].textContent='Topics';
   document.querySelectorAll('#workbenchOverlay button').forEach(function(b){if(b.textContent.trim()==='Explore a few versions'||b.id==='wbMove')b.hidden=true;});
   var wbActions=el('div','studio-tools');document.getElementById('wbPad').after(wbActions);
-  studioButton(wbActions,'Keep as new entry',function(){var e=benchFind(),pad=document.getElementById('wbPad'),t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!e||!t)return;state.truths.unshift({id:uid(),text:t,tags:(e.tags||[]).slice(),created:Date.now(),src:e.id});save();toast('Saved as new entry.');});
-  studioButton(wbActions,'Replace original',function(){var e=benchFind(),t=document.getElementById('wbPad').value.trim();if(!e||!t||!confirm('Replace the original with the working page?'))return;updatePunchlineText(e,t);document.getElementById('wbBit').value=t;saveWorkbench();deskBenchShowEntry();});
+  studioButton(wbActions,'Save as new',function(){var e=benchFind(),pad=document.getElementById('wbPad'),t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!e||!t)return;var start=pad.value.indexOf(t,pad.selectionStart===pad.selectionEnd?0:pad.selectionStart);if(start<0)start=pad.value.indexOf(t);state.truths.unshift({id:uid(),text:t,tags:(e.tags||[]).slice(),punchlines:punchlinesInSlice(e.workshopPunchlines||[],start,start+t.length),created:Date.now(),src:e.id});save();toast('Saved as new entry.');});
+  studioButton(wbActions,'Update original',function(){var e=benchFind(),t=document.getElementById('wbPad').value.trim();if(!e||!t||!confirm('Replace the original with the working page?'))return;updatePunchlineText(e,t);var start=document.getElementById('wbPad').value.indexOf(t);e.punchlines=punchlinesInSlice(e.workshopPunchlines||[],start,start+t.length);document.getElementById('wbBit').value=t;saveWorkbench();deskBenchShowEntry();});
   var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();});};
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
   // Riff only uses the writer's own topics, not old entries or generated prompts.
@@ -10451,6 +10451,52 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(result===false)state.volumeTopics=previous;
     return result;
   };
+
+  // Develop: writing first, optional entry details, integrated punchline marking.
+  var devOverlay=document.getElementById('workbenchOverlay'),devPad=document.getElementById('wbPad'),devBit=document.getElementById('wbBit'),devDetails=document.getElementById('deskEntryDetails'),devLines=document.getElementById('deskBenchLines');
+  var oldOriginal=document.getElementById('deskOriginal'),devOriginal=el('div','desk-original');devOriginal.id='deskOriginal';oldOriginal.replaceWith(devOriginal);
+  var devOriginalTools=el('div','dev-tools');devOriginal.before(devOriginalTools);
+  studioButton(devOriginalTools,'Edit original',function(){devOriginal.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devOriginal.hidden=true;devBit.hidden=false;deskBenchGrow(devBit);devBit.focus();});
+  var devMarkOriginal=studioButton(devOriginalTools,'Mark punchline',function(){devToggleMark(devOriginal,false,devMarkOriginal);});
+  var devNotesTools=el('div','dev-tools');devPad.before(devNotesTools);
+  var devNotesPreview=el('div','desk-original');devNotesPreview.hidden=true;devPad.after(devNotesPreview);
+  var devMarkNotes=studioButton(devNotesTools,'Mark punchlines',function(){var e=benchFind();if(!e)return;saveWorkbench();if(!devNotesPreview.hidden){devNotesPreview.hidden=true;devPad.hidden=false;devMarkNotes.textContent='Mark punchlines';devNotesPreview.classList.remove('marking');return;}paintPunchlines(devNotesPreview,devPad.value,e.workshopPunchlines||[]);devNotesPreview.hidden=false;devPad.hidden=true;devToggleMark(devNotesPreview,true,devMarkNotes);});
+  function devToggleMark(node,notes,button){var on=!node.classList.contains('marking');node.classList.toggle('marking',on);button.textContent=on?'Done marking':(notes?'Mark punchlines':'Mark punchline');if(on)toast('Tap a line or select text to mark a punchline. Tap a mark to remove it.');}
+  function devMark(node,notes,event){
+    if(!node.classList.contains('marking'))return;var e=benchFind();if(!e)return;
+    var t=notes?devPad.value:e.text,key=notes?'workshopPunchlines':'punchlines',ranges=e[key]||[],sel=window.getSelection(),a=-1,b=-1;
+    function offset(n,o){var r=document.createRange();r.selectNodeContents(node);r.setEnd(n,o);return r.toString().length;}
+    if(sel&&sel.rangeCount&&!sel.isCollapsed&&node.contains(sel.anchorNode)&&node.contains(sel.focusNode)){a=offset(sel.anchorNode,sel.anchorOffset);b=offset(sel.focusNode,sel.focusOffset);if(a>b){var tmp=a;a=b;b=tmp;}}
+    else if(event.target.closest('mark')){var m=event.target.closest('mark');a=offset(m,0);b=a+m.textContent.length;}
+    else {var r=document.caretRangeFromPoint&&document.caretRangeFromPoint(event.clientX,event.clientY);if(!r||!node.contains(r.startContainer))return;var pos=offset(r.startContainer,r.startOffset);a=t.lastIndexOf('\n',Math.max(0,pos-1))+1;b=t.indexOf('\n',pos);if(b<0)b=t.length;}
+    if(a<0||b<=a)return;var hit=ranges.some(function(x){return x.start<=a&&x.end>=b;});e[key]=hit?ranges.flatMap(function(x){if(x.end<=a||x.start>=b)return [x];var out=[];if(x.start<a)out.push({start:x.start,end:a});if(x.end>b)out.push({start:b,end:x.end});return out;}):mergePunchlines(ranges.concat({start:a,end:b}));save();if(sel)sel.removeAllRanges();paintPunchlines(node,t,e[key]);
+  }
+  devOriginal.onclick=function(ev){devMark(devOriginal,false,ev);};devNotesPreview.onclick=function(ev){devMark(devNotesPreview,true,ev);};
+  var devMaterial=document.getElementById('deskWorkbenchMaterial');devDetails.insertBefore(devMaterial,devDetails.children[1]);
+  devDetails.after(devLines);devLines.querySelector('summary').textContent='Alternate lines';
+  Array.from(devOverlay.querySelectorAll('.wb-label')).forEach(function(n){if(n.textContent.trim().toLowerCase()==='tags')n.hidden=true;});
+  document.getElementById('wbBitLabel').textContent='Original';devPad.placeholder='Develop the bit…';
+  document.getElementById('wbShare').innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';document.getElementById('wbShare').setAttribute('aria-label','Share');
+  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleToggleTruth(e,false);if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleType(e)==='premise')h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
+  renderWbTags=function(){var e=benchFind(),h=document.getElementById('wbTags');if(!e)return;h.innerHTML='';var chips=el('div','dev-topics');h.appendChild(chips);(e.tags||[]).forEach(function(t){studioButton(chips,t+' ×',function(){e.tags=e.tags.filter(function(x){return x!==t;});save();renderWbTags();});});var input=el('input','wb-angle-input');input.placeholder='Add topic…';input.setAttribute('list','developTopicOptions');var dl=el('datalist');dl.id='developTopicOptions';simpleTopics().filter(function(t){return !(e.tags||[]).includes(t);}).forEach(function(t){var o=el('option');o.value=t;dl.appendChild(o);});h.append(input,dl);function add(){var t=topicKey(input.value);if(!t)return;e.tags=deskNormalizeTopics((e.tags||[]).concat(t));save();renderWbTags();}input.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();add();}};studioButton(h,'Add',add);};
+  var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devNotesPreview.hidden=true;devPad.hidden=false;devOriginal.classList.remove('marking');devNotesPreview.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devMarkNotes.textContent='Mark punchlines';deskRenderWorkbenchTags();renderWbTags();};
+  var devStyle=document.createElement('style');devStyle.textContent=`
+    .develop-swipe .swipe-kill{left:0!important;right:auto!important}.develop-swipe .swipe-promote{right:0!important;left:auto!important}
+    #workbenchOverlay .desk-original{background-image:none!important;user-select:text;-webkit-user-select:text;border-radius:3px!important}
+    #workbenchOverlay .dev-tools{display:flex;justify-content:flex-end;gap:8px;margin:0 0 5px}
+    #workbenchOverlay .dev-tools button{font-size:12px;min-height:36px}
+    #workbenchOverlay .marking{outline:2px solid var(--accent);cursor:text}
+    #workbenchOverlay #wbPad[hidden],#workbenchOverlay .desk-original[hidden]{display:none!important}
+    #workbenchOverlay #deskEntryDetails .dev-topics{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+    #workbenchOverlay #wbTags{display:block}#workbenchOverlay #wbTags input{width:75%;display:inline-block}
+    #workbenchOverlay #wbTags>button{margin-left:6px}
+    #workbenchOverlay #deskEntryDetails #deskWorkbenchMaterial{margin:10px 0}
+    #workbenchOverlay #wbShare{padding:8px;min-width:40px}
+    #workbenchOverlay .wb-label[hidden]{display:none!important}
+    body:not(.bench-typing) #workbenchOverlay .notes-inner{display:flex!important;flex-direction:column;max-width:720px} 
+    #workbenchOverlay #wbPad{min-height:200px}
+  `;document.head.appendChild(devStyle);
+
   volumeRestoreDraft();
   protectWritingAutofill();
   applyTheme();
