@@ -1,0 +1,52 @@
+name: Just the Bits - iOS compile check
+on:
+  push:
+    branches: [ios-build]
+    paths:
+      - '.github/workflows/ios-build.yml'
+      - 'index.html'
+      - 'apple-touch-icon.png'
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package the web app
+        shell: bash
+        run: |
+          set -eu
+          WORK="$RUNNER_TEMP/just-the-bits"
+          mkdir -p "$WORK/www"
+          cp index.html apple-touch-icon.png "$WORK/www/"
+          cd "$WORK"
+          cat > package.json <<'JSON'
+          {
+            "name": "just-the-bits-ios",
+            "version": "0.1.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/cli": "8.7.1",
+              "@capacitor/core": "8.7.1",
+              "@capacitor/ios": "8.7.1"
+            }
+          }
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {"appId":"com.thesmrtalec.justthebits","appName":"Just the Bits","webDir":"www"}
+          JSON
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/cap add ios --packagemanager SPM
+      - name: Compile without signing
+        shell: bash
+        run: |
+          set -eu
+          xcodebuild -version
+          xcodebuild -project "$RUNNER_TEMP/just-the-bits/ios/App/App.xcodeproj" -scheme App -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/jtb-build" CODE_SIGNING_ALLOWED=NO build
