@@ -1,0 +1,49 @@
+workflows:
+  just-the-bits-ios-check:
+    name: Just the Bits - unsigned iOS build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      node: 22
+    scripts:
+      - name: Package the existing web app for iOS
+        script: |
+          set -eu
+          BUILD_DIR="$CM_BUILD_DIR/.ios-build"
+          mkdir -p "$BUILD_DIR/www"
+          cp "$CM_BUILD_DIR/index.html" "$CM_BUILD_DIR/apple-touch-icon.png" "$BUILD_DIR/www/"
+          cd "$BUILD_DIR"
+          cat > package.json <<'JSON'
+          {
+            "name": "just-the-bits-ios",
+            "version": "0.1.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/cli": "8.7.1",
+              "@capacitor/core": "8.7.1",
+              "@capacitor/ios": "8.7.1"
+            }
+          }
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.thesmrtalec.justthebits",
+            "appName": "Just the Bits",
+            "webDir": "www"
+          }
+          JSON
+          npm install --no-audit --no-fund
+          ./node_modules/.bin/cap add ios --packagemanager SPM
+      - name: Compile without Apple signing
+        script: |
+          set -eu
+          xcodebuild \
+            -project "$CM_BUILD_DIR/.ios-build/ios/App/App.xcodeproj" \
+            -scheme App \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/.ios-build/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO build
+    artifacts:
+      - .ios-build/DerivedData/Build/Products/Debug-iphoneos/*.app
