@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.12";
+  var APP_VERSION = "v2.8.13";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -10222,7 +10222,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
   // Riff only uses the writer's own topics, not old entries or generated prompts.
   function simpleRiffNext(){var topics=simpleTopics(),r=rangeState(),prev=rangeRound(),choices=topics.filter(function(t){return !prev||t!==prev.target;});if(!choices.length)choices=topics;if(!choices.length)return null;return rangeNew(choices[Math.floor(Math.random()*choices.length)]);}
-  deskRenderWriter=function(){var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.appendChild(el('h1','desk-title','Riff'));var topics=simpleTopics();if(!topics.length){h.appendChild(el('p','desk-empty','Add a topic to this notebook to start riffing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();var bar=el('div','studio-tools');h.appendChild(bar);studioButton(bar,'Shuffle topic',function(){simpleRiffNext();deskRenderWriter();});h.appendChild(el('h2','desk-title',r.target));var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});};
+  deskRenderWriter=function(){var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.appendChild(el('h1','desk-title','Spitball'));var topics=simpleTopics();if(!topics.length){h.appendChild(el('p','desk-empty','Add a topic to this notebook to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();var bar=el('div','studio-tools');h.appendChild(bar);studioButton(bar,'Shuffle topic',function(){simpleRiffNext();deskRenderWriter();});h.appendChild(el('h2','desk-title',r.target));var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});};
   // Compact More; old tools remain in the source and their records are retained.
   var drawer=document.querySelector('#drawerOverlay .drawer-list');
   Array.from(drawer.children).forEach(function(x){x.hidden=true;});
@@ -10574,17 +10574,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // Custom editorial icons, shared across all colorways with transparent cutouts.
   var navIcons={
     home:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 35 9 23 28 5 40 17 21 35 5 41Z M10 33 12 26 19 33 10 37Z M30 3 34 0 46 12 42 15Z M7 45 35 42 41 44 8 48Z M15 23 28 10 30 12 17 25Z"/></svg>',
-    write:'<svg viewBox="0 0 64 48" aria-hidden="true"><g transform="rotate(-10 25 25)"><rect x="4" y="10" width="41" height="28" rx="0.7" fill="var(--page)" stroke="currentColor" stroke-width="2.8"/><path d="M10 20H39M10 27H39" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></g><path d="M46 30L61 41" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="square"/><ellipse cx="46" cy="30" rx="4.3" ry="3.4" fill="currentColor" transform="rotate(28 46 30)"/><path d="M45 30C38 27 40 21 43 18C43 22 45 21 46 15C52 21 55 27 49 31Z" fill="currentColor"/><path d="M46 28C43 26 44 23 47 21C47 24 50 25 48 28Z" fill="var(--page)"/></svg>',
+    write:'<svg viewBox="0 0 64 60" aria-hidden="true"><path d="M7 4H53Q60 4 60 12V35Q60 42 53 42H26L10 54 13 42H7Q2 42 2 35V12Q2 4 7 4Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M13 17Q19 8 25 17T37 17T49 17M13 29Q19 21 25 29T37 29" stroke="var(--page)" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>',
     pool:'<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-9 24 24)"><rect x="7" y="3" width="35" height="43" rx="3" fill="currentColor"/><path d="M12 5V43" stroke="var(--nav-paper)" stroke-width="2.5"/><rect x="18" y="11" width="19" height="12" rx="1" fill="var(--nav-paper)"/><path d="M21 15h13m-12 4h10" stroke="currentColor" stroke-width="1.5"/><path d="M17 6l4 2-3 2m8-4 3 2-1 2m9-4 3 3-2 2M17 26l4 3-2 3m7-7 4 2-1 4m8-7 3 4-3 3M16 35l4 2-1 4m7-6 4 2-2 4m8-7 4 2-2 5" fill="none" stroke="var(--nav-paper)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>'
   };
-  [['home','Write a thought'],['write','Riff'],['pool','Notebook']].forEach(function(pair){var b=document.querySelector('.desk-nav [data-desk="'+pair[0]+'"]');if(!b)return;b.innerHTML=navIcons[pair[0]];b.setAttribute('aria-label',pair[1]);b.title=pair[1];});
+  [['home','Capture'],['write','Spitball'],['pool','Notebook']].forEach(function(pair){var b=document.querySelector('.desk-nav [data-desk="'+pair[0]+'"]');if(!b)return;b.innerHTML=navIcons[pair[0]];var label=el('span','nav-label',pair[1]);label.setAttribute('aria-hidden','true');b.appendChild(label);b.setAttribute('aria-label',pair[1]);b.title=pair[1];});
   var finalNavStyle=document.createElement('style');finalNavStyle.textContent=`
     :root .desk-header{padding-top:calc(12px + env(safe-area-inset-top))!important}
     :root .desk-nav{position:static!important;overflow:visible}
     :root .desk-nav button{display:grid;place-items:center;min-height:58px;padding:9px!important;--nav-paper:var(--page)}
     :root .desk-nav button.active{--nav-paper:var(--accent)}
     :root .desk-nav button svg{display:block;width:36px;height:36px;overflow:visible}
-    :root .desk-nav button[data-desk="write"] svg{width:48px;height:36px}
+    :root .desk-nav button[data-desk="write"] svg{width:39px;height:36px}
+    :root .desk-nav .nav-label{display:none}
+    @media(min-width:768px){:root .desk-nav button{min-height:78px;align-content:center;gap:5px}:root .desk-nav .nav-label{display:block;font:700 12px/1.2 BitsBlock,sans-serif;letter-spacing:.045em;text-transform:uppercase}}
     :root #list .notebook-preview,:root .search-hit .notebook-preview{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;max-height:none!important;height:auto!important;overflow:hidden!important;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.42!important;padding-bottom:1px;mask-image:none!important;-webkit-mask-image:none!important;cursor:pointer}
     :root #list .notebook-preview.preview-expanded,:root .search-hit .notebook-preview.preview-expanded{display:block!important;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible!important}
     :root #list .notebook-preview:focus:not(:focus-visible){outline:none!important}
@@ -10592,7 +10594,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root .desk-unified-card > .star-btn{float:none!important;position:absolute;top:12px;right:8px;margin:0!important}
     :root .desk-unified-card > .notebook-preview{margin-right:48px!important}
     :root .desk-unified-card .desk-entry-meta-row{clear:both}
-    @media(min-width:960px){:root .desk-nav button{min-height:62px}:root .desk-nav button svg{width:38px;height:38px}}
+    @media(min-width:960px){:root .desk-nav button{min-height:82px}:root .desk-nav button svg{width:38px;height:38px}}
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
