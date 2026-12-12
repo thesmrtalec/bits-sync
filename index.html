@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.17";
+  var APP_VERSION = "v2.8.19";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -10226,11 +10226,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.classList.add('spitball-page');h.setAttribute('aria-label','Spitball');
     var topics=simpleTopics();if(!topics.length){h.appendChild(el('h1','desk-title','Spitball'));h.appendChild(el('p','desk-empty','Add a topic to this notebook to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}
     var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();
-    var promptHead=el('div','spitball-prompt-head');promptHead.appendChild(el('span','spitball-kicker','Your topic'));var shuffle=studioButton(promptHead,'Shuffle',function(){simpleRiffNext();deskRenderWriter();});shuffle.classList.add('spitball-shuffle');shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>');h.appendChild(promptHead);
+    var promptHead=el('div','spitball-prompt-head');promptHead.appendChild(el('span','spitball-kicker','Spitball'));var shuffle=studioButton(promptHead,'Shuffle',function(){simpleRiffNext();deskRenderWriter();});shuffle.classList.add('spitball-shuffle');shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>');h.appendChild(promptHead);
     h.appendChild(el('h1','spitball-topic',r.target));
     var count=el('div','spitball-count');function updateCount(){var n=deskWordCount(r.text||'');count.textContent=n+(n===1?' word':' words');}
     var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));updateCount();save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';pad.parentElement.classList.add('spitball-editor');h.appendChild(count);updateCount();
-    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');
+    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');var actions=el('div','spitball-actions');keep.before(actions);actions.append(shuffle,keep);
   };
   // Compact More; old tools remain in the source and their records are retained.
   var drawer=document.querySelector('#drawerOverlay .drawer-list');
@@ -10642,7 +10642,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
     :root #deskWriter.spitball-page{padding-bottom:12px;border-bottom:0!important}
     :root #deskWriter .spitball-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
-    :root #deskWriter .spitball-kicker{font:500 12px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+    :root #deskWriter .spitball-kicker{font:700 12px/1.25 BitsBlock,sans-serif;text-transform:uppercase;letter-spacing:.08em}
     :root #deskWriter .spitball-shuffle{display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:44px;margin:0!important;padding:7px 0 7px 12px!important;background:transparent!important;border:0!important;font-size:12px!important}
     :root #deskWriter .spitball-topic{background:var(--ink);color:var(--page);font:700 clamp(26px,4vw,38px)/1.12 BitsBlock,sans-serif;letter-spacing:.015em;text-transform:uppercase;padding:16px 18px;margin:0 0 14px;overflow-wrap:anywhere}
     :root #deskWriter .spitball-editor{margin:0!important}
@@ -10660,6 +10660,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root #workbenchOverlay .dev-word{cursor:inherit}
     :root #workbenchOverlay .marking .dev-word{cursor:pointer}
     :root #workbenchOverlay #devNotesPreview.marking{white-space:pre-wrap}
+
+    :root #deskWriter.spitball-page:not([hidden]):has(.spitball-actions){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+    :root #deskWriter .spitball-prompt-head,:root #deskWriter .spitball-actions{display:contents}
+    :root #deskWriter .spitball-kicker{grid-row:1;grid-column:1;align-self:center}
+    :root #deskWriter .spitball-topic{grid-row:2;grid-column:1/-1}
+    :root #deskWriter .spitball-editor{grid-row:3;grid-column:1/-1}
+    :root #deskWriter .spitball-count{grid-row:4;grid-column:1/-1}
+    :root #deskWriter .spitball-shuffle{grid-row:1;grid-column:2;margin-bottom:8px!important}
+    :root #deskWriter .spitball-keep{grid-row:5;grid-column:1/-1}
+    @media(max-width:767px){
+      :root #deskWriter.spitball-page:not([hidden]):has(.spitball-actions){grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:8px}
+      :root #deskWriter .spitball-kicker{grid-column:1/-1;margin:0 0 10px}
+      :root #deskWriter .spitball-shuffle{grid-row:5;grid-column:1;min-height:46px;padding:8px!important;margin:0!important;border:1px solid var(--rule)!important;justify-self:stretch}
+      :root #deskWriter .spitball-keep{grid-row:5;grid-column:2;font-size:12px!important;padding-inline:6px!important}
+    }
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
