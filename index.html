@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.10";
+  var APP_VERSION = "v2.8.12";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -7970,11 +7970,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var card = el("div", "bone-card search-hit swipe-face");
       var p = punchlineEntryNode("p", null, it);
       deskEntryAccess(p);
-      p.title = "Read entry · long-press to copy";
-      p.dataset.readerEntry=it.id;
+      p.title = "Expand or collapse · long-press to copy";
+      p.dataset.readerEntry=it.id;p.classList.add('notebook-preview');p.setAttribute('aria-expanded','false');
       p.onclick = function () {
         if (swipeOpenCard === card) { closeSwipe(); return; }
-        deskOpenReader(it,isStuff?"truth":"bit",p);
+        toggleNotebookText(p);
       };
       attachLongPressCopy(p, function () { return it.text; });
       card.appendChild(p);
@@ -9635,11 +9635,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       card.appendChild(starToggle(entry));
       var body=punchlineEntryNode('p',null,entry);
       deskEntryAccess(body);
-      body.title='Read entry · long-press to copy';
-      body.dataset.readerEntry=entry.id;
+      body.title='Expand or collapse · long-press to copy';
+      body.dataset.readerEntry=entry.id;body.classList.add('notebook-preview');body.setAttribute('aria-expanded','false');
       body.onclick=function(){
         if(swipeOpenCard===card){closeSwipe();return;}
-        deskOpenReader(entry,row.kind,body);
+        toggleNotebookText(body);
       };
       attachLongPressCopy(body,function(){return entry.text;});
       card.appendChild(body);
@@ -10211,7 +10211,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   };
   document.querySelector('.desk-status-tabs').hidden=true;document.getElementById('deskClearFilters').onclick=function(){deskOnlyStarred=false;deskTopicFilter='';simpleTruthFilter=false;simpleTestFilter=false;deskMaterialFilter='all';document.getElementById('searchBox').value='';render();};
   var simpleSearch=document.getElementById('searchBox');simpleSearch.placeholder='Search entries, working notes, lists or topics…';renderSearch=function(){document.getElementById('searchOut').innerHTML='';if(deskView==='pool')deskRenderUnifiedNotebook();};simpleSearch.oninput=renderSearch;
-  deskRenderEntryExpanded=function(e,k){var box=el('div','desk-entry-expanded');box.appendChild(deskDetailRow('Material',deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();render();})));box.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));box.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));box.appendChild(deskDetailRow('Topics',deskExpandedTagControl(e)));var bar=el('div','studio-tools');box.appendChild(bar);studioButton(bar,'Workbench',function(){openWorkbench(e.id,k);});studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});simpleSetPicker(bar,function(){return e.text||'';});return box;};
+  deskRenderEntryExpanded=function(e,k){var box=el('div','desk-entry-expanded');box.appendChild(deskDetailRow('Material',deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();render();})));box.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));box.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));box.appendChild(deskDetailRow('Topics',deskExpandedTagControl(e)));var bar=el('div','studio-tools');box.appendChild(bar);studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});simpleSetPicker(bar,function(){return e.text||'';});return box;};
   deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));}};
   document.querySelector('#deskEntryDetails summary span').textContent='Designations · Topics';var labels=document.querySelectorAll('#deskEntryDetails .desk-wb-detail-label');if(labels[0])labels[0].textContent='Designations';if(labels[1])labels[1].textContent='Topics';
   document.querySelectorAll('#workbenchOverlay button').forEach(function(b){if(b.textContent.trim()==='Explore a few versions'||b.id==='wbMove')b.hidden=true;});
@@ -10568,6 +10568,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       :root body.capture-view:not(.capture-typing) .desk-capture{column-gap:36px}
     }
   `;document.head.appendChild(responsiveStyle);
+
+
+  function toggleNotebookText(node){var expanded=node.classList.toggle('preview-expanded');node.setAttribute('aria-expanded',String(expanded));}
+  // Custom editorial icons, shared across all colorways with transparent cutouts.
+  var navIcons={
+    home:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 35 9 23 28 5 40 17 21 35 5 41Z M10 33 12 26 19 33 10 37Z M30 3 34 0 46 12 42 15Z M7 45 35 42 41 44 8 48Z M15 23 28 10 30 12 17 25Z"/></svg>',
+    write:'<svg viewBox="0 0 64 48" aria-hidden="true"><g transform="rotate(-10 25 25)"><rect x="4" y="10" width="41" height="28" rx="0.7" fill="var(--page)" stroke="currentColor" stroke-width="2.8"/><path d="M10 20H39M10 27H39" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></g><path d="M46 30L61 41" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="square"/><ellipse cx="46" cy="30" rx="4.3" ry="3.4" fill="currentColor" transform="rotate(28 46 30)"/><path d="M45 30C38 27 40 21 43 18C43 22 45 21 46 15C52 21 55 27 49 31Z" fill="currentColor"/><path d="M46 28C43 26 44 23 47 21C47 24 50 25 48 28Z" fill="var(--page)"/></svg>',
+    pool:'<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-9 24 24)"><rect x="7" y="3" width="35" height="43" rx="3" fill="currentColor"/><path d="M12 5V43" stroke="var(--nav-paper)" stroke-width="2.5"/><rect x="18" y="11" width="19" height="12" rx="1" fill="var(--nav-paper)"/><path d="M21 15h13m-12 4h10" stroke="currentColor" stroke-width="1.5"/><path d="M17 6l4 2-3 2m8-4 3 2-1 2m9-4 3 3-2 2M17 26l4 3-2 3m7-7 4 2-1 4m8-7 3 4-3 3M16 35l4 2-1 4m7-6 4 2-2 4m8-7 4 2-2 5" fill="none" stroke="var(--nav-paper)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>'
+  };
+  [['home','Write a thought'],['write','Riff'],['pool','Notebook']].forEach(function(pair){var b=document.querySelector('.desk-nav [data-desk="'+pair[0]+'"]');if(!b)return;b.innerHTML=navIcons[pair[0]];b.setAttribute('aria-label',pair[1]);b.title=pair[1];});
+  var finalNavStyle=document.createElement('style');finalNavStyle.textContent=`
+    :root .desk-header{padding-top:calc(12px + env(safe-area-inset-top))!important}
+    :root .desk-nav{position:static!important;overflow:visible}
+    :root .desk-nav button{display:grid;place-items:center;min-height:58px;padding:9px!important;--nav-paper:var(--page)}
+    :root .desk-nav button.active{--nav-paper:var(--accent)}
+    :root .desk-nav button svg{display:block;width:36px;height:36px;overflow:visible}
+    :root .desk-nav button[data-desk="write"] svg{width:48px;height:36px}
+    :root #list .notebook-preview,:root .search-hit .notebook-preview{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;max-height:none!important;height:auto!important;overflow:hidden!important;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.42!important;padding-bottom:1px;mask-image:none!important;-webkit-mask-image:none!important;cursor:pointer}
+    :root #list .notebook-preview.preview-expanded,:root .search-hit .notebook-preview.preview-expanded{display:block!important;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible!important}
+    :root #list .notebook-preview:focus:not(:focus-visible){outline:none!important}
+    @media(pointer:coarse){:root #list .notebook-preview:focus{outline:none!important}}
+    :root .desk-unified-card > .star-btn{float:none!important;position:absolute;top:12px;right:8px;margin:0!important}
+    :root .desk-unified-card > .notebook-preview{margin-right:48px!important}
+    :root .desk-unified-card .desk-entry-meta-row{clear:both}
+    @media(min-width:960px){:root .desk-nav button{min-height:62px}:root .desk-nav button svg{width:38px;height:38px}}
+  `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
   protectWritingAutofill();
