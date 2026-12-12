@@ -2879,9 +2879,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <button class="entry-share-close" id="entryShareClose" type="button">done</button>
       </div>
       <article class="entry-sheet" id="entryShareSheet"></article>
-      <label class="entry-share-options" id="entryShareOptions"><input id="entrySharePunchlines" type="checkbox" checked> Highlight punchlines</label>
+      <div class="entry-share-options" id="entryShareOptions"><label><input id="entryShareDate" type="checkbox"> Date</label><label><input id="entryShareTopics" type="checkbox"> Topics</label><label id="entrySharePunchlineOption"><input id="entrySharePunchlines" type="checkbox"> Highlight punchlines</label></div>
       <div class="entry-share-actions">
-        <button class="entry-share-copy" id="entryShareCopy" type="button">Copy full</button>
+        <button class="entry-share-copy" id="entryShareCopy" type="button">Copy text</button>
         <button class="entry-share-post" id="entrySharePost" type="button">Make post</button>
         <button class="entry-share-shot" id="entryShareShot" type="button">Screenshot</button>
       </div>
@@ -2905,11 +2905,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       </div>
       <div class="post-options-label">Include</div>
       <div class="post-options">
-        <label class="post-opt"><input id="postOptDate" type="checkbox" checked><span>Date</span></label>
-        <label class="post-opt"><input id="postOptNotes" type="checkbox" checked><span>Notes</span></label>
+        <label class="post-opt"><input id="postOptDate" type="checkbox"><span>Date</span></label>
+        <label class="post-opt"><input id="postOptNotes" type="checkbox"><span>Notes</span></label>
         <label class="post-opt"><input id="postOptAlternates" type="checkbox"><span>Alternate lines</span></label>
         <label class="post-opt"><input id="postOptPunchlines" type="checkbox"><span>Highlight punchlines</span></label>
-        <label class="post-opt"><input id="postOptTags" type="checkbox"><span>Tags</span></label>
+        <label class="post-opt"><input id="postOptTags" type="checkbox"><span>Topics</span></label>
         <label class="post-opt"><input id="postOptForms" type="checkbox"><span>Noticing</span></label>
         <label class="post-opt"><input id="postOptBrand" type="checkbox"><span>Just the Bits mark</span></label>
       </div>
@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.21";
+  var APP_VERSION = "v2.8.22";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -4363,7 +4363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       buildTagPicker(host, b, function () { wbTagEditing = false; renderWbTags(); });
     } else {
       var add = el("button", "add-tag-btn", "\uD83C\uDFF7\uFE0F");
-      add.title = "Add tags";
+      add.title = "Add topics";
       add.onclick = function () { wbTagEditing = true; renderWbTags(); };
       host.appendChild(add);
     }
@@ -9435,14 +9435,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return new Date(ts).toLocaleDateString("en-US", {month:"long",day:"numeric",year:"numeric"});
   }
   function deskEntryKindLabel(kind){ return kind === "bit" ? "Bit" : "Stuff"; }
-  function deskEntryFullText(entry, kind) {
-    if (!entry) return "";
-    var parts=[], body=String(entry.text||"").trim(); if(body)parts.push(body);
-    var forms=deskTagText(entry.forms); if(forms)parts.push("Noticing: "+forms);
-    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();}); if(tags.length)parts.push("Tags: "+tags.join(" · "));
-    var notes=String(entry.workshop||"").trim(); if(notes)parts.push("Notes\n"+notes);
-    var when=deskEntryDate(entry); if(when)parts.push("Date: "+when);
-    return parts.join("\n\n");
+  function deskEntryFullText(entry,kind){
+    if(!entry)return '';
+    var parts=[],body=String(entry.text||'').trim();if(body)parts.push(body);
+    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();});
+    if(deskPostChecked('entryShareTopics')&&tags.length)parts.push('Topics: '+tags.join(' · '));
+    var when=deskEntryDate(entry);if(deskPostChecked('entryShareDate')&&when)parts.push(when);
+    return parts.join('\n\n');
   }
   function deskSheetSection(label,value,kind){
     if(!value || (Array.isArray(value)&&!value.length))return null;
@@ -9452,24 +9451,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return sec;
   }
   function deskRenderEntryShare(entry,kind){
-    var sheet=document.getElementById("entryShareSheet"); sheet.innerHTML="";
-    var when=deskEntryDate(entry); if(when)sheet.appendChild(el("div","entry-sheet-date",when));
-    var ranges=entry.punchlines||[];
-    document.getElementById('entryShareOptions').hidden=!ranges.length;
-    var body=el("div","entry-sheet-text");
-    paintPunchlines(body,entry.text||'',deskPostChecked('entrySharePunchlines')?ranges:[]);
-    sheet.appendChild(body);
-    var forms=deskTagText(entry.forms),tags=(entry.tags||[]).filter(function(t){return String(t).trim();}),notes=String(entry.workshop||"").trim();
-    var meta=[deskSheetSection("Noticing",forms,"meta"),deskSheetSection("Tags",tags,"meta")].filter(Boolean);
-    if(meta.length||notes)sheet.appendChild(el("div","entry-sheet-rule"));
-    meta.forEach(function(n){sheet.appendChild(n);});
-    if(notes){ if(meta.length)sheet.appendChild(el("div","entry-sheet-rule")); sheet.appendChild(deskSheetSection("Notes",notes,"notes")); }
+    var sheet=document.getElementById('entryShareSheet');sheet.innerHTML='';
+    var when=deskEntryDate(entry);if(when&&deskPostChecked('entryShareDate'))sheet.appendChild(el('div','entry-sheet-date',when));
+    var ranges=entry.punchlines||[];document.getElementById('entrySharePunchlineOption').hidden=!ranges.length;
+    var body=el('div','entry-sheet-text');paintPunchlines(body,entry.text||'',deskPostChecked('entrySharePunchlines')?ranges:[]);sheet.appendChild(body);
+    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();});
+    if(deskPostChecked('entryShareTopics')&&tags.length){sheet.appendChild(el('div','entry-sheet-rule'));sheet.appendChild(deskSheetSection('Topics',tags,'meta'));}
   }
   function deskOpenEntryShare(entry,kind){
     if(!entry)return;
     var active=document.activeElement; if(active&&typeof active.blur==="function")active.blur();
     deskSharingEntry=entry; deskSharingKind=kind||"truth";
-    document.getElementById('entrySharePunchlines').checked=true;
+    ['entryShareDate','entryShareTopics','entrySharePunchlines'].forEach(function(id){document.getElementById(id).checked=false;});
     deskRenderEntryShare(entry,deskSharingKind);
     var overlay=document.getElementById("entryShareOverlay"); overlay.classList.remove("screenshot"); overlay.classList.add("open"); overlay.scrollTop=0; overlay.setAttribute("aria-hidden","false");
   }
@@ -9527,6 +9520,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   function deskOpenPostMaker(entry){
     if(!entry)return; deskPostEntry=entry;deskPostMode='journal';
+    document.querySelectorAll('#postOverlay .post-options input').forEach(function(i){i.checked=false;});[['postOptDate','entryShareDate'],['postOptTags','entryShareTopics'],['postOptPunchlines','entrySharePunchlines']].forEach(function(pair){document.getElementById(pair[0]).checked=deskSharingEntry===entry&&deskPostChecked(pair[1]);});
     document.querySelectorAll('[data-post-mode]').forEach(function(b){b.classList.toggle('on',b.dataset.postMode===deskPostMode);});
     document.getElementById('postExcerpt').value=String(entry.text||'').trim(); document.getElementById('postExcerptWrap').classList.remove('show');
     var o=document.getElementById('postOverlay');o.classList.add('open');o.scrollTop=0;o.setAttribute('aria-hidden','false');deskRenderPostMaker();
@@ -9548,7 +9542,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(opts.date){textLines(deskEntryDate(entry).toUpperCase(),18,DESK_POST_MONO,'faint',28,'500',false,'date');gap(34);}
     var body=deskPostBody(entry,mode);textLines(body,mode==='excerpt'?58:52,DESK_POST_SERIF,'ink',mode==='excerpt'?76:70,'400',false,'body');gap(26);
     var has=false;function meta(label,value){if(value&&(!Array.isArray(value)||value.length)){section(label,value,'meta',!has);has=true;}}
-    if(opts.forms)meta('Noticing',deskTagText(entry.forms));if(opts.tags)meta('Tags',(entry.tags||[]).filter(function(t){return String(t).trim();}));if(opts.notes&&String(entry.workshop||'').trim())section('Notes',String(entry.workshop||'').trim(),'notes',true);
+    if(opts.forms)meta('Noticing',deskTagText(entry.forms));if(opts.tags)meta('Topics',(entry.tags||[]).filter(function(t){return String(t).trim();}));if(opts.notes&&String(entry.workshop||'').trim())section('Notes',String(entry.workshop||'').trim(),'notes',true);
     if(opts.alternates) section('Alternate lines',deskPostAlternateText(entry),'meta',true);
     return lines;
   }
@@ -9569,7 +9563,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function deskPostMetaBlock(entry,opts){
     var lines=[],m=document.createElement('canvas').getContext('2d'),maxW=820;function gap(h){lines.push({k:'gap',h:h});}function txt(v,px,fam,color,lh,weight,role){if(!String(v||'').trim())return;var f=deskPostFont(px,fam,weight,false);deskPostWrap(m,v,f,maxW).forEach(function(t){lines.push({k:t===''?'gap':'text',text:t,font:f,color:color,h:t===''?lh*.55:lh,size:px,role:role||''});});}
     var forms=opts.forms?deskTagText(entry.forms):'',tags=opts.tags?(entry.tags||[]).filter(function(t){return String(t).trim();}).join(' · '):'';
-    if(forms){txt('Noticing',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(forms,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}if(tags){txt('Tags',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(tags,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}return lines;
+    if(forms){txt('Noticing',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(forms,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}if(tags){txt('Topics',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(tags,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}return lines;
   }
   function deskPostCarouselPages(entry,opts){
     var pages=deskPostCarouselBodyPages(String(entry.text||'').trim(),opts.date?deskEntryDate(entry):'',1320),notes=String(entry.workshop||'').trim();if(opts.notes&&notes)pages=pages.concat(deskPostPaginate(deskPostCarouselBlock(notes,'Notes','',48,'notes'),1320));
@@ -9676,10 +9670,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var classicOpen=openWorkbench;openWorkbench=function(id,kind){deskExpandedEntry=null;classicOpen(id,kind);document.getElementById('wbTitle').textContent='Workbench';};
 
     document.getElementById('entryShareClose').onclick=deskCloseEntryShare;
-    document.getElementById('entrySharePunchlines').onchange=function(){
-      if(deskSharingEntry) deskRenderEntryShare(deskSharingEntry,deskSharingKind);
-    };
-    document.getElementById('entryShareCopy').onclick=function(e){e.stopPropagation();if(deskSharingEntry)copyText(deskEntryFullText(deskSharingEntry,deskSharingKind));};
+    ['entryShareDate','entryShareTopics','entrySharePunchlines'].forEach(function(id){document.getElementById(id).onchange=function(){if(deskSharingEntry)deskRenderEntryShare(deskSharingEntry,deskSharingKind);};});
+    document.getElementById('entryShareCopy').onclick=function(e){e.stopPropagation();if(!deskSharingEntry)return;var plain=deskEntryFullText(deskSharingEntry,deskSharingKind);
+      if(deskPostChecked('entrySharePunchlines')&&navigator.clipboard&&navigator.clipboard.write&&typeof ClipboardItem!=='undefined'){
+        var sheet=document.getElementById('entryShareSheet').cloneNode(true);sheet.querySelectorAll('mark').forEach(function(m){m.style.backgroundColor='#ffdc78';m.style.color='#271e10';});sheet.querySelector('.entry-sheet-text').style.whiteSpace='pre-wrap';
+        navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([sheet.innerHTML],{type:'text/html'})})]).then(function(){flashCopied();buzz();},function(){copyText(plain);});return;
+      }copyText(plain);};
     document.getElementById('entrySharePost').onclick=function(e){e.stopPropagation();if(deskSharingEntry)deskOpenPostMaker(deskSharingEntry);};
     document.getElementById('entryShareShot').onclick=function(e){e.stopPropagation();var o=document.getElementById('entryShareOverlay');o.classList.add('screenshot');o.scrollTop=0;};
     document.getElementById('entryShareOverlay').onclick=function(e){if(this.classList.contains('screenshot')){this.classList.remove('screenshot');e.preventDefault();}};
@@ -10738,6 +10734,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root .compact-entry-actions .desk-btn{min-height:40px;margin:0!important;padding:5px 6px!important;border:0!important;background:transparent!important;font-size:12px!important;box-shadow:none!important}
     :root .compact-entry-actions select{width:100%;min-width:0;min-height:40px;margin:0!important;padding:5px 4px!important;font:500 12px var(--mono)!important;background:transparent!important;border:0!important}
     :root .compact-entry-actions .compact-share{display:grid;place-items:center}
+
+    :root .desk-unified-card .punchline-mark,:root .search-hit .punchline-mark,:root #workbenchOverlay .desk-original:not(.marking) .punchline-mark{background:transparent!important;color:inherit!important}
+    :root .entry-share-options{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+    :root .entry-share-options label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+    :root .entry-share-options label[hidden]{display:none!important}
+    :root .entry-share-overlay.screenshot .entry-share-options{display:none!important}
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
