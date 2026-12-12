@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.13";
+  var APP_VERSION = "v2.8.17";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -9345,7 +9345,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function deskBenchShowEntry(){
     var bit=document.getElementById('wbBit'),preview=document.getElementById('deskOriginal');
     var entry=benchFind();
-    if(entry) paintPunchlines(preview,entry.text,entry.punchlines||[]);
+    if(entry) devPaintWords(preview,entry.text,entry.punchlines||[]);
     bit.hidden=true;preview.hidden=false;
   }
   function deskBenchRefresh(){
@@ -10222,7 +10222,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
   // Riff only uses the writer's own topics, not old entries or generated prompts.
   function simpleRiffNext(){var topics=simpleTopics(),r=rangeState(),prev=rangeRound(),choices=topics.filter(function(t){return !prev||t!==prev.target;});if(!choices.length)choices=topics;if(!choices.length)return null;return rangeNew(choices[Math.floor(Math.random()*choices.length)]);}
-  deskRenderWriter=function(){var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.appendChild(el('h1','desk-title','Spitball'));var topics=simpleTopics();if(!topics.length){h.appendChild(el('p','desk-empty','Add a topic to this notebook to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();var bar=el('div','studio-tools');h.appendChild(bar);studioButton(bar,'Shuffle topic',function(){simpleRiffNext();deskRenderWriter();});h.appendChild(el('h2','desk-title',r.target));var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});};
+  deskRenderWriter=function(){
+    var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.classList.add('spitball-page');h.setAttribute('aria-label','Spitball');
+    var topics=simpleTopics();if(!topics.length){h.appendChild(el('h1','desk-title','Spitball'));h.appendChild(el('p','desk-empty','Add a topic to this notebook to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}
+    var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();
+    var promptHead=el('div','spitball-prompt-head');promptHead.appendChild(el('span','spitball-kicker','Your topic'));var shuffle=studioButton(promptHead,'Shuffle',function(){simpleRiffNext();deskRenderWriter();});shuffle.classList.add('spitball-shuffle');shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>');h.appendChild(promptHead);
+    h.appendChild(el('h1','spitball-topic',r.target));
+    var count=el('div','spitball-count');function updateCount(){var n=deskWordCount(r.text||'');count.textContent=n+(n===1?' word':' words');}
+    var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));updateCount();save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';pad.parentElement.classList.add('spitball-editor');h.appendChild(count);updateCount();
+    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');
+  };
   // Compact More; old tools remain in the source and their records are retained.
   var drawer=document.querySelector('#drawerOverlay .drawer-list');
   Array.from(drawer.children).forEach(function(x){x.hidden=true;});
@@ -10456,22 +10465,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var devOverlay=document.getElementById('workbenchOverlay'),devPad=document.getElementById('wbPad'),devBit=document.getElementById('wbBit'),devDetails=document.getElementById('deskEntryDetails'),devLines=document.getElementById('deskBenchLines');
   var oldOriginal=document.getElementById('deskOriginal'),devOriginal=el('div','desk-original');devOriginal.id='deskOriginal';oldOriginal.replaceWith(devOriginal);
   var devOriginalTools=el('div','dev-tools');devOriginalTools.id='devOriginalTools';devOriginal.before(devOriginalTools);
-  studioButton(devOriginalTools,'Edit original',function(){devOriginal.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devOriginal.hidden=true;devBit.hidden=false;deskBenchGrow(devBit);devBit.focus();});
-  var devMarkOriginal=studioButton(devOriginalTools,'Mark punchline',function(){devToggleMark(devOriginal,false,devMarkOriginal);});
-  var devNotesTools=el('div','dev-tools');devNotesTools.id='devNotesTools';devPad.before(devNotesTools);
+  var devEditOriginal=studioButton(devOriginalTools,'Edit original',function(){devOriginal.hidden=true;devBit.hidden=false;deskBenchGrow(devBit);devBit.focus();});
   var devNotesPreview=el('div','desk-original');devNotesPreview.id='devNotesPreview';devNotesPreview.hidden=true;devPad.after(devNotesPreview);
-  var devMarkNotes=studioButton(devNotesTools,'Mark punchlines',function(){var e=benchFind();if(!e)return;saveWorkbench();if(!devNotesPreview.hidden){devNotesPreview.hidden=true;devPad.hidden=false;devMarkNotes.textContent='Mark punchlines';devNotesPreview.classList.remove('marking');return;}paintPunchlines(devNotesPreview,devPad.value,e.workshopPunchlines||[]);devNotesPreview.hidden=false;devPad.hidden=true;devToggleMark(devNotesPreview,true,devMarkNotes);});
-  function devToggleMark(node,notes,button){var on=!node.classList.contains('marking');node.classList.toggle('marking',on);button.textContent=on?'Done marking':(notes?'Mark punchlines':'Mark punchline');if(on)toast('Tap a line or select text to mark a punchline. Tap a mark to remove it.');}
+  var devHighlightOn=false,devHighlighter=el('button','notes-close dev-highlighter');devHighlighter.id='devHighlighter';devHighlighter.type='button';devHighlighter.title='Highlight punchlines';devHighlighter.setAttribute('aria-label','Highlight punchlines');devHighlighter.setAttribute('aria-pressed','false');
+  devHighlighter.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 3 7 7-9 9-7-7zM5 12l-2 7 7-2M2 22h10M11 6l7 7"/></svg>';
+  document.getElementById('wbShare').before(devHighlighter);
+  function devSetHighlight(on){
+    var e=benchFind();if(on&&!e)return;
+    if(on){saveWorkbench();if(document.activeElement)document.activeElement.blur();deskBenchShowEntry();devPaintWords(devNotesPreview,devPad.value,e.workshopPunchlines||[]);devNotesPreview.style.minHeight=devPad.getBoundingClientRect().height+'px';devPad.hidden=true;devNotesPreview.hidden=false;}
+    else{devNotesPreview.hidden=true;devPad.hidden=false;}
+    devHighlightOn=on;devHighlighter.setAttribute('aria-pressed',String(on));devHighlighter.title=on?'Finish highlighting':'Highlight punchlines';
+    devOriginal.classList.toggle('marking',on);devNotesPreview.classList.toggle('marking',on);devEditOriginal.disabled=on;
+    [devOriginal,devNotesPreview].forEach(function(node){node.querySelectorAll('.dev-word').forEach(function(w){w.tabIndex=on?0:-1;});});
+    if(on)toast('Tap words in either section to highlight or clear.');
+  }
+  devHighlighter.onclick=function(){devSetHighlight(!devHighlightOn);};
+  function devPaintWords(node,text,ranges){
+    node.replaceChildren();var cursor=0;
+    for(var match of text.matchAll(/\S+/g)){
+      var a=match.index,b=a+match[0].length,w=el('span','dev-word');
+      w.dataset.start=a;w.dataset.end=b;w.setAttribute('role','button');w.tabIndex=devHighlightOn?0:-1;
+      var marks=punchlinesInSlice(ranges,a,b);paintPunchlines(w,match[0],marks);w.setAttribute('aria-pressed',String(marks.length>0));
+      node.append(document.createTextNode(text.slice(cursor,a)),w);cursor=b;
+    }
+    node.appendChild(document.createTextNode(text.slice(cursor)));
+  }
   function devMark(node,notes,event){
-    if(!node.classList.contains('marking'))return;var e=benchFind();if(!e)return;
-    var t=notes?devPad.value:e.text,key=notes?'workshopPunchlines':'punchlines',ranges=e[key]||[],sel=window.getSelection(),a=-1,b=-1;
-    function offset(n,o){var r=document.createRange();r.selectNodeContents(node);r.setEnd(n,o);return r.toString().length;}
-    if(sel&&sel.rangeCount&&!sel.isCollapsed&&node.contains(sel.anchorNode)&&node.contains(sel.focusNode)){a=offset(sel.anchorNode,sel.anchorOffset);b=offset(sel.focusNode,sel.focusOffset);if(a>b){var tmp=a;a=b;b=tmp;}}
-    else if(event.target.closest('mark')){var m=event.target.closest('mark');a=offset(m,0);b=a+m.textContent.length;}
-    else {var r=document.caretRangeFromPoint&&document.caretRangeFromPoint(event.clientX,event.clientY);if(!r||!node.contains(r.startContainer))return;var pos=offset(r.startContainer,r.startOffset);a=t.lastIndexOf('\n',Math.max(0,pos-1))+1;b=t.indexOf('\n',pos);if(b<0)b=t.length;}
-    if(a<0||b<=a)return;var hit=ranges.some(function(x){return x.start<=a&&x.end>=b;});e[key]=hit?ranges.flatMap(function(x){if(x.end<=a||x.start>=b)return [x];var out=[];if(x.start<a)out.push({start:x.start,end:a});if(x.end>b)out.push({start:b,end:x.end});return out;}):mergePunchlines(ranges.concat({start:a,end:b}));save();if(sel)sel.removeAllRanges();paintPunchlines(node,t,e[key]);
+    if(!devHighlightOn)return;var e=benchFind();if(!e)return;var word=event.target.closest('.dev-word');if(!word||!node.contains(word))return;
+    var sel=window.getSelection();if(sel&&!sel.isCollapsed)return;
+    var t=notes?devPad.value:e.text,key=notes?'workshopPunchlines':'punchlines',a=Number(word.dataset.start),b=Number(word.dataset.end);
+    e[key]=deskTogglePunchline({text:t,punchlines:e[key]||[]},a,b);save();renderWbMeta();
+    var marks=punchlinesInSlice(e[key],a,b);paintPunchlines(word,t.slice(a,b),marks);word.setAttribute('aria-pressed',String(marks.length>0));
   }
   devOriginal.onclick=function(ev){devMark(devOriginal,false,ev);};devNotesPreview.onclick=function(ev){devMark(devNotesPreview,true,ev);};
+  [devOriginal,devNotesPreview].forEach(function(node){node.addEventListener('keydown',function(ev){if(ev.target.classList.contains('dev-word')&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();devMark(node,node===devNotesPreview,ev);}});});
+  devOriginal.setAttribute('aria-label','Captured thought. Turn on the highlighter to mark words.');
   var devMaterial=document.getElementById('deskWorkbenchMaterial');devDetails.insertBefore(devMaterial,devDetails.children[1]);
   devDetails.after(devLines);devLines.querySelector('summary').textContent='Alternate lines';
   Array.from(devOverlay.querySelectorAll('.wb-label')).forEach(function(n){if(n.textContent.trim().toLowerCase()==='tags')n.hidden=true;});
@@ -10479,7 +10507,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   document.getElementById('wbShare').innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';document.getElementById('wbShare').setAttribute('aria-label','Share');
   deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleToggleTruth(e,false);if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleType(e)==='premise')h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
   renderWbTags=function(){var e=benchFind(),h=document.getElementById('wbTags');if(!e)return;h.innerHTML='';var chips=el('div','dev-topics');h.appendChild(chips);(e.tags||[]).forEach(function(t){studioButton(chips,t+' ×',function(){e.tags=e.tags.filter(function(x){return x!==t;});save();renderWbTags();});});var input=el('input','wb-angle-input');input.placeholder='Add topic…';input.setAttribute('list','developTopicOptions');var dl=el('datalist');dl.id='developTopicOptions';simpleTopics().filter(function(t){return !(e.tags||[]).includes(t);}).forEach(function(t){var o=el('option');o.value=t;dl.appendChild(o);});h.append(input,dl);function add(){var t=topicKey(input.value);if(!t)return;e.tags=deskNormalizeTopics((e.tags||[]).concat(t));save();renderWbTags();}input.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();add();}};studioButton(h,'Add',add);};
-  var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devNotesPreview.hidden=true;devPad.hidden=false;devOriginal.classList.remove('marking');devNotesPreview.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devMarkNotes.textContent='Mark punchlines';deskRenderWorkbenchTags();renderWbTags();};
+  var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devSetHighlight(false);deskRenderWorkbenchTags();renderWbTags();};
   var devStyle=document.createElement('style');devStyle.textContent=`
     .develop-swipe .swipe-kill{left:0!important;right:auto!important}.develop-swipe .swipe-promote{right:0!important;left:auto!important}
     #workbenchOverlay .desk-original{background-image:none!important;user-select:text;-webkit-user-select:text;border-radius:3px!important}
@@ -10595,6 +10623,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root .desk-unified-card > .notebook-preview{margin-right:48px!important}
     :root .desk-unified-card .desk-entry-meta-row{clear:both}
     @media(min-width:960px){:root .desk-nav button{min-height:82px}:root .desk-nav button svg{width:38px;height:38px}}
+
+    /* Wide capture: writing surface remains primary; controls form a compact right rail. */
+    @media(min-width:960px){
+      :root body.capture-view:not(.capture-typing) .desk-capture{grid-template-rows:auto minmax(16px,1fr) auto auto auto auto auto}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags{grid-row:1;min-width:0}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-label{margin-bottom:12px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row{gap:8px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row .desk-tag{border:1px solid var(--rule)!important;background:transparent!important;min-height:46px;border-radius:2px!important;margin:0!important}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row .desk-tag.selected{border-color:var(--accent)!important;background:var(--accent)!important;color:var(--ink)!important}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-capture-extra{margin-top:16px;border-block:1px solid var(--rule);padding:7px 0}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-capture-extra summary{padding:8px 0;font-size:14px}
+      :root body.capture-view:not(.capture-typing) #deskWordRollup{grid-row:3;border-top:1px solid var(--rule);padding-top:12px;text-align:left;font-size:13px!important}
+      :root body.capture-view:not(.capture-typing) #bitsWeekOpen{grid-row:4;justify-self:start;align-self:center;padding:4px 0!important;font-size:13px!important}
+      :root body.capture-view:not(.capture-typing) #addBtn{grid-row:5;align-self:end;min-height:48px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureStatus{grid-row:6;margin:0!important;align-self:center}
+    }
+
+    :root #deskWriter.spitball-page{padding-bottom:12px;border-bottom:0!important}
+    :root #deskWriter .spitball-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+    :root #deskWriter .spitball-kicker{font:500 12px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.08em}
+    :root #deskWriter .spitball-shuffle{display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:44px;margin:0!important;padding:7px 0 7px 12px!important;background:transparent!important;border:0!important;font-size:12px!important}
+    :root #deskWriter .spitball-topic{background:var(--ink);color:var(--page);font:700 clamp(26px,4vw,38px)/1.12 BitsBlock,sans-serif;letter-spacing:.015em;text-transform:uppercase;padding:16px 18px;margin:0 0 14px;overflow-wrap:anywhere}
+    :root #deskWriter .spitball-editor{margin:0!important}
+    :root #deskWriter .spitball-editor>span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}
+    :root #deskWriter .spitball-editor .range-pad{display:block;width:100%;height:clamp(220px,36vh,360px);min-height:0!important;padding:16px;resize:vertical}
+    :root #deskWriter .spitball-count{text-align:right;font:12px/1.3 var(--mono);color:var(--muted);margin:8px 2px 14px}
+    :root #deskWriter .spitball-keep{width:100%;min-height:46px;margin:0!important}
+    :root body:has(#deskWriter.spitball-page:not([hidden])) .identity-more-footer{border-top:0;margin-top:0}
+    @media(min-width:768px){:root #deskWriter .spitball-editor .range-pad{height:clamp(300px,47vh,500px)}}
+    :root #workbenchOverlay .dev-word{cursor:pointer}
+    :root #workbenchOverlay .dev-word:focus-visible{outline:2px solid var(--accent)}
+    :root #workbenchOverlay .notes-head-actions{gap:6px}
+    :root #workbenchOverlay #devHighlighter{width:40px;min-width:40px!important;min-height:40px;padding:0!important;display:inline-grid;place-items:center;background:transparent!important;border:1px solid var(--rule)!important;color:var(--ink)!important;border-radius:50%!important}
+    :root #workbenchOverlay #devHighlighter[aria-pressed="true"]{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--onaccent)!important}
+    :root #workbenchOverlay .dev-word{cursor:inherit}
+    :root #workbenchOverlay .marking .dev-word{cursor:pointer}
+    :root #workbenchOverlay #devNotesPreview.marking{white-space:pre-wrap}
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
