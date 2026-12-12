@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.20";
+  var APP_VERSION = "v2.8.21";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -9270,7 +9270,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(previousEnd<0 || /[^\t ]/.test(text.slice(previousEnd,range.start))) count++;
       previousEnd=range.end;
     });
-    return deskWordCount(text)+' words · '+count+(count===1?' punchline':' punchlines');
+    return deskWordCount(text)+' words'+(count?' · '+count+(count===1?' punchline':' punchlines'):'');
   }
   function deskOpenReader(entry,kind,origin){
     var dialog=document.getElementById('entryReader');
@@ -10212,7 +10212,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   };
   document.querySelector('.desk-status-tabs').hidden=true;document.getElementById('deskClearFilters').onclick=function(){deskOnlyStarred=false;deskTopicFilter='';simpleTruthFilter=false;simpleTestFilter=false;deskMaterialFilter='all';document.getElementById('searchBox').value='';render();};
   var simpleSearch=document.getElementById('searchBox');simpleSearch.placeholder='Search entries, working notes, lists or topics…';renderSearch=function(){document.getElementById('searchOut').innerHTML='';if(deskView==='pool')deskRenderUnifiedNotebook();};simpleSearch.oninput=renderSearch;
-  deskRenderEntryExpanded=function(e,k){var box=el('div','desk-entry-expanded');box.appendChild(deskDetailRow('Material',deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();render();})));box.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));box.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));box.appendChild(deskDetailRow('Topics',deskExpandedTagControl(e)));var bar=el('div','studio-tools');box.appendChild(bar);studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});simpleSetPicker(bar,function(){return e.text||'';});return box;};
+  deskRenderEntryExpanded=function(e,k){
+    var box=el('div','desk-entry-expanded compact-entry-details'),type=simpleType(e);
+    var material=deskMaterialRow(type,function(v){if(v)e.materialType=v;else delete e.materialType;save();render();});box.appendChild(material);
+    var meta=el('div','compact-entry-meta'),topics=el('div','compact-entry-topics');topics.appendChild(el('span','desk-entry-detail-label','Topics'));
+    if(deskCardTagEdit===e.id){topics.classList.add('editing');topics.appendChild(deskExpandedTagControl(e));}
+    else{var chips=el('div','compact-topic-chips');function edit(ev){ev.stopPropagation();deskCardTagEdit=e.id;render();}
+      (e.tags||[]).forEach(function(t){var chip=el('button','compact-topic-chip',t);chip.type='button';chip.onclick=edit;chips.appendChild(chip);});
+      var add=el('button','compact-topic-add',(e.tags||[]).length?'+':'+ Add');add.type='button';add.setAttribute('aria-label','Edit topics');add.onclick=edit;chips.appendChild(add);topics.appendChild(chips);}
+    meta.appendChild(topics);var flags=el('div','compact-entry-flags');
+    if(type==='premise')flags.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));
+    flags.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));meta.appendChild(flags);box.appendChild(meta);
+    var bar=el('div','compact-entry-actions');box.appendChild(bar);var develop=studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});develop.classList.add('compact-develop');develop.appendChild(el('span',null,' →'));
+    simpleSetPicker(bar,function(){return e.text||'';});
+    var share=studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});share.classList.add('compact-share');share.title='Share';share.setAttribute('aria-label','Share');share.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';
+    return box;
+  };
   deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));}};
   document.querySelector('#deskEntryDetails summary span').textContent='Designations · Topics';var labels=document.querySelectorAll('#deskEntryDetails .desk-wb-detail-label');if(labels[0])labels[0].textContent='Designations';if(labels[1])labels[1].textContent='Topics';
   document.querySelectorAll('#workbenchOverlay button').forEach(function(b){if(b.textContent.trim()==='Explore a few versions'||b.id==='wbMove')b.hidden=true;});
@@ -10706,6 +10721,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       :root .desk-nav button.active svg{width:30px;height:30px}
       :root #deskWriter .spitball-kicker{display:none}
     }
+
+    :root .compact-entry-details{padding:10px 0 12px;margin:10px 0 0}
+    :root .compact-entry-details .desk-material-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+    :root .compact-entry-details .desk-material-row .desk-tag{min-height:36px;padding:6px 4px!important;margin:0!important;font-size:12px!important}
+    :root .compact-entry-meta{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;padding:10px 0}
+    :root .compact-entry-topics{display:flex;align-items:center;gap:7px;flex:1 1 140px;min-width:0}
+    :root .compact-entry-topics.editing{flex-basis:100%;align-items:flex-start}
+    :root .compact-entry-topics .desk-entry-detail-label{padding:0;font-size:10px}
+    :root .compact-topic-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    :root .compact-topic-chips button{min-height:32px;padding:4px 7px!important;margin:0!important;font:500 12px/1.25 var(--mono)!important;letter-spacing:0!important;text-transform:none!important;border:1px solid var(--rule)!important;border-radius:3px!important;background:transparent!important;color:var(--ink)!important}
+    :root .compact-topic-chips .compact-topic-add{border:0!important}
+    :root .compact-entry-flags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    :root .compact-entry-flags .simple-check{padding:0;margin:0;min-height:32px;font-size:12px}
+    :root .compact-entry-actions{display:grid;grid-template-columns:auto minmax(0,1fr) 40px;gap:8px;align-items:center;border-top:1px solid var(--rule);padding-top:8px}
+    :root .compact-entry-actions .desk-btn{min-height:40px;margin:0!important;padding:5px 6px!important;border:0!important;background:transparent!important;font-size:12px!important;box-shadow:none!important}
+    :root .compact-entry-actions select{width:100%;min-width:0;min-height:40px;margin:0!important;padding:5px 4px!important;font:500 12px var(--mono)!important;background:transparent!important;border:0!important}
+    :root .compact-entry-actions .compact-share{display:grid;place-items:center}
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
