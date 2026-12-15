@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.22";
+  var APP_VERSION = "v2.8.23";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -8723,14 +8723,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   function deskSessionSteps(s) { return s.steps || DESK_STEPS; }
   // Development is independent of noticing, topic tags, and the worked status.
-  var deskMaterialDefs=[{key:'premise',label:'Premise',hint:'An idea or observation — find the comedic angle.'},{key:'setup',label:'Setup',hint:'A framed expectation — find the punchline.'},{key:'joke',label:'Joke',hint:'Has an intended punchline — not necessarily tested.'}];
+  var deskMaterialDefs=[{key:'premise',label:'Premise',hint:'An idea or observation worth exploring further.'},{key:'setup',label:'Setup',hint:'A framed expectation — find the punchline.'},{key:'joke',label:'Joke',hint:'Has an intended punchline — not necessarily tested.'}];
   var deskCaptureMaterial='',deskCaptureTopics=[],deskCaptureTopicDraft='',deskCaptureTopicsOpen=false,deskCaptureNoticingOpen=false;
   var deskMaterialFilter='all',deskTopicFilter='';
-  function deskMaterial(value){return deskMaterialDefs.some(function(d){return d.key===value;})?value:'';}
-  function deskMaterialLabel(value){var d=deskMaterialDefs.find(function(x){return x.key===value;});return d?d.label:'Unclassified';}
+  function deskMaterialKeys(value){var a=Array.isArray(value)?value:[value];return deskMaterialDefs.map(function(d){return d.key;}).filter(function(k){return a.includes(k);});}
+  function deskMaterial(value){var a=deskMaterialKeys(value);return a.length>1?a:a[0]||'';}
+  function deskMaterialHas(value,key){return deskMaterialKeys(value).includes(key);}
+  function deskMaterialToggle(value,key){var a=deskMaterialKeys(value);return deskMaterial(a.includes(key)?a.filter(function(k){return k!==key;}):a.concat(key));}
+  function deskMaterialLabel(value){return deskMaterialDefs.filter(function(d){return deskMaterialHas(value,d.key);}).map(function(d){return d.label;}).join(' · ')||'Unclassified';}
   function deskMaterialRow(value,change){
     var row=el('div','desk-material-row');row.setAttribute('role','group');row.setAttribute('aria-label','Material type — optional');
-    deskMaterialDefs.forEach(function(d){var on=value===d.key,b=el('button','desk-tag'+(on?' selected':''),d.label);b.type='button';b.title=d.hint;b.setAttribute('aria-pressed',String(on));b.onclick=function(){change(on?'':d.key);};row.appendChild(b);});return row;
+    deskMaterialDefs.forEach(function(d){var on=deskMaterialHas(value,d.key),b=el('button','desk-tag'+(on?' selected':''),d.label);b.type='button';b.title=d.hint;b.setAttribute('aria-pressed',String(on));b.onclick=function(){change(deskMaterialToggle(value,d.key));};row.appendChild(b);});return row;
   }
   function deskNormalizeTopics(values){return Array.from(new Set((values||[]).map(function(t){return String(t).trim().toLowerCase();}).filter(Boolean)));}
   function deskCaptureTopicValues(){return deskNormalizeTopics(deskCaptureTopics.concat(deskCaptureTopicDraft.split(/[,\n]/)));}
@@ -8742,7 +8745,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var host=document.getElementById('deskCaptureTags');if(!host)return;host.innerHTML='';
     host.appendChild(el('div','desk-material-label','What have you got?'));
     host.appendChild(deskMaterialRow(deskCaptureMaterial,function(next){deskCaptureMaterial=next;deskRenderCaptureTags();deskPersistCapture();}));
-    var def=deskMaterialDefs.find(function(d){return d.key===deskCaptureMaterial;});if(def)host.appendChild(el('div','desk-material-hint',def.hint));
+    var defs=deskMaterialDefs.filter(function(d){return deskMaterialHas(deskCaptureMaterial,d.key);});if(defs.length===1)host.appendChild(el('div','desk-material-hint',defs[0].hint));
     var topics=document.createElement('details');topics.className='desk-capture-extra';topics.open=deskCaptureTopicsOpen;var summary=el('summary',null);summary.textContent=deskCaptureTopics.length?'Tags · '+deskCaptureTopics.join(' · '):'+ Add tags';topics.appendChild(summary);topics.ontoggle=function(){deskCaptureTopicsOpen=topics.open;};
     var inputRow=el('div','tag-input-row'),inp=el('input','tag-input');inp.type='text';inp.placeholder='Type a tag…';inp.setAttribute('aria-label','Topic tag');inp.value=deskCaptureTopicDraft;
     var chips=el('div','tag-suggest desk-capture-topic-chips');
@@ -9208,7 +9211,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var bits=(state.bits||[]).map(function(x){return {entry:x,kind:'bit'};});
     return truths.concat(bits).filter(function(row){
       var worked=deskIsWorked(row.entry,row.kind);
-      return (deskMaterialFilter==='all'||deskMaterial(row.entry.materialType)===(deskMaterialFilter==='unclassified'?'':deskMaterialFilter))&&(!deskTopicFilter||(row.entry.tags||[]).some(function(t){return String(t).toLowerCase()===deskTopicFilter;}))&&(!stuffLens||lensMatch(row.entry,stuffLens))&&(!deskOnlyStarred||row.entry.flag)&&(deskNotebookStatus==='all'||(deskNotebookStatus==='worked'?worked:!worked));
+      return (deskMaterialFilter==='all'||(deskMaterialFilter==='unclassified'?!simpleType(row.entry):simpleHasType(row.entry,deskMaterialFilter)))&&(!deskTopicFilter||(row.entry.tags||[]).some(function(t){return String(t).toLowerCase()===deskTopicFilter;}))&&(!stuffLens||lensMatch(row.entry,stuffLens))&&(!deskOnlyStarred||row.entry.flag)&&(deskNotebookStatus==='all'||(deskNotebookStatus==='worked'?worked:!worked));
     }).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});
   }
   function deskRenderUnifiedNotebook(){
@@ -9235,7 +9238,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     panel.hidden=deskView!=='pool';
     var pool=(state.truths||[]).concat(state.bits||[]),host=document.getElementById('deskFilterChoices');host.innerHTML='';
     var types=document.getElementById('deskMaterialFilters');types.innerHTML='';
-    [{key:'all',label:'All material'},{key:'premise',label:'Premises'},{key:'setup',label:'Setups'},{key:'joke',label:'Jokes'},{key:'unclassified',label:'Unclassified'}].forEach(function(d){var n=d.key==='all'?pool.length:pool.filter(function(x){return deskMaterial(x.materialType)===(d.key==='unclassified'?'':d.key);}).length;var on=deskMaterialFilter===d.key,b=el('button','desk-btn'+(on?' active':''),d.label+' · '+n);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=function(){deskMaterialFilter=d.key;render();};types.appendChild(b);});
+    [{key:'all',label:'All material'},{key:'premise',label:'Premises'},{key:'setup',label:'Setups'},{key:'joke',label:'Jokes'},{key:'unclassified',label:'Unclassified'}].forEach(function(d){var n=d.key==='all'?pool.length:pool.filter(function(x){return (d.key==='unclassified'?!simpleType(x):simpleHasType(x,d.key));}).length;var on=deskMaterialFilter===d.key,b=el('button','desk-btn'+(on?' active':''),d.label+' · '+n);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=function(){deskMaterialFilter=d.key;render();};types.appendChild(b);});
     host.appendChild(el('div','desk-material-label','Subject tags'));
     var topic=document.createElement('select');topic.className='desk-topic-filter';topic.setAttribute('aria-label','Filter by subject tag');var opt=document.createElement('option');opt.value='';opt.textContent='All subjects';topic.appendChild(opt);
     var names=simpleTopics();if(deskTopicFilter&&!names.includes(deskTopicFilter))names.unshift(deskTopicFilter);names.forEach(function(t){var o=document.createElement('option');o.value=t;o.textContent=t;topic.appendChild(o);});topic.value=deskTopicFilter;topic.onchange=function(){deskTopicFilter=topic.value;render();};host.appendChild(topic);
@@ -10066,7 +10069,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var d=v.data||{};
     if(volumeTab==='entries'){
       var results=el('div');var search=studioField(volumePanel,'Search this volume',volumeQuery,function(q){volumeQuery=q;paint();});search.type='search';volumePanel.appendChild(results);
-      function paint(){results.innerHTML='';var q=volumeQuery.toLowerCase().trim(),rows=volumeEntries(v).filter(function(r){return !q||JSON.stringify(r.entry).toLowerCase().includes(q);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});if(!rows.length)results.appendChild(el('p','studio-hint','No matching entries.'));rows.forEach(function(row){var e=row.entry,card=el('article','volume-record');card.appendChild(el('span','studio-hint',volumeDate(e.created)+(e.flag?' · ★':'')+(e.materialType?' · '+e.materialType:'')));volumeText(card,e.text);if(e.workshop)volumeText(card,e.workshop);if(e.angles&&e.angles.length)e.angles.forEach(function(a){volumeText(card,typeof a==='string'?a:a.text||JSON.stringify(a));});studioButton(card,'Carry forward',function(){volumeCarry(v,row);});results.appendChild(card);});}paint();
+      function paint(){results.innerHTML='';var q=volumeQuery.toLowerCase().trim(),rows=volumeEntries(v).filter(function(r){return !q||JSON.stringify(r.entry).toLowerCase().includes(q);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});if(!rows.length)results.appendChild(el('p','studio-hint','No matching entries.'));rows.forEach(function(row){var e=row.entry,card=el('article','volume-record');card.appendChild(el('span','studio-hint',volumeDate(e.created)+(e.flag?' · ★':'')+(simpleType(e)?' · '+deskMaterialLabel(simpleType(e)):'')));volumeText(card,e.text);if(e.workshop)volumeText(card,e.workshop);if(e.angles&&e.angles.length)e.angles.forEach(function(a){volumeText(card,typeof a==='string'?a:a.text||JSON.stringify(a));});studioButton(card,'Carry forward',function(){volumeCarry(v,row);});results.appendChild(card);});}paint();
     }else if(volumeTab==='topics'){
       var names=volumeTopicNames(d);
       if(!names.length)volumePanel.appendChild(el('p','studio-hint','No topics in this volume.'));
@@ -10125,7 +10128,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var volumeStyle=document.createElement('style');volumeStyle.textContent='.volume-overlay[hidden]{display:none!important}.volume-overlay{position:fixed;inset:0;z-index:100001;background:#0008;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:20px;box-sizing:border-box}.volume-panel{width:min(100%,680px);background:var(--bg,#f4f0e7);color:var(--ink,#24221d);padding:24px;box-sizing:border-box;margin:auto 0;max-height:90dvh;overflow:auto;border:1px solid var(--rule,#8885);border-radius:12px}.volume-panel h1{font:32px Georgia,serif;margin:12px 0}.volume-panel h2{font:23px Georgia,serif}.volume-record{padding:15px 0;border-bottom:1px solid var(--rule,#8885)}.volume-text{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.5 Georgia,serif;margin:10px 0}.volume-caption{background:none;border:0;color:var(--accent2);font:12px var(--mono);padding:12px 0;text-align:left;cursor:pointer}.volume-group{margin:15px 0;border-bottom:1px solid var(--rule,#8885);padding:10px 0}.volume-group summary{cursor:pointer}.volume-panel button[aria-pressed=true]{border:2px solid currentColor}@media(max-width:600px){.volume-overlay{padding:8px}.volume-panel{padding:16px;max-height:94dvh}}';document.head.appendChild(volumeStyle);
 
   // v2.8: two creation surfaces and one notebook. Preserve all historical fields.
-  function simpleType(e){return deskMaterial(e.materialType)||((isTruth(e)||hasForm(e,'take'))?'premise':'');}
+  function simpleType(e){var a=deskMaterialKeys(e.materialType);if(simpleTruth(e)||hasForm(e,'premise'))a.push('premise');return deskMaterial(a);}
+  function simpleSetType(e,v){var keys=deskMaterialKeys(v);if(!keys.includes('premise'))e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take'&&f!=='premise';});var m=deskMaterial(keys);if(m)e.materialType=m;else delete e.materialType;}
+  function simpleHasType(e,key){return deskMaterialHas(simpleType(e),key);}
   function volumeTopicNames(data){
     data=data||{};return deskNormalizeTopics((Array.isArray(data.volumeTopics)?data.volumeTopics:[]).concat((data.truths||[]).concat(data.bits||[],data.thoughtLists||[]).flatMap(function(e){return e.tags||[];}))).sort(function(a,b){return a.localeCompare(b);});
   }
@@ -10140,7 +10145,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function promptVolumeTopic(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw)){simpleSearch.value='';render();}}
 
   function simpleTruth(e){return isTruth(e)||hasForm(e,'take');}
-  function simpleToggleTruth(e,on){e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take';});if(on){e.forms.push('truth');e.materialType='premise';}}
+  function simpleToggleTruth(e,on){e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take';});if(on){e.forms.push('truth');e.materialType=deskMaterial(deskMaterialKeys(e.materialType).concat('premise'));}}
   function simpleCheck(label,checked,fn){var l=el('label','simple-check'),i=el('input');i.type='checkbox';i.checked=checked;i.onchange=function(){fn(i.checked);};l.append(i,document.createTextNode(label));return l;}
   function simpleSetPicker(host,text,label){
     var sets=state.sets||[],sel=el('select','desk-topic-filter');sel.setAttribute('aria-label',label||'Add to set');var first=el('option',null,sets.length?(label||'Add to set…'):'No sets yet');first.value='';sel.appendChild(first);
@@ -10169,8 +10174,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     listBtn.className='desk-tag'+(deskCaptureMaterial==='list'?' selected':'');listBtn.setAttribute('aria-pressed',String(deskCaptureMaterial==='list'));rows.appendChild(listBtn);
     var old=host.lastElementChild;if(old&&old.tagName==='DETAILS')old.remove();
     var label=host.querySelector('.desk-material-label');if(label)label.textContent='Material · optional';
-    rows.querySelectorAll('button').forEach(function(b){if(b===listBtn)return;var fn=b.onclick;b.onclick=function(){if(b.textContent!=='Premise')pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});fn();};});
-    if(deskCaptureMaterial==='premise')rows.after(simpleCheck('Truth — a principle I believe',pendingForms.includes('truth')||pendingForms.includes('take'),function(v){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});if(v)pendingForms.push('truth');deskPersistCapture();}));
+    rows.querySelectorAll('button').forEach(function(b){if(b===listBtn)return;var fn=b.onclick;b.onclick=function(){fn();if(!deskMaterialHas(deskCaptureMaterial,'premise')){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});deskPersistCapture();}};});
+    if(deskMaterialHas(deskCaptureMaterial,'premise'))rows.after(simpleCheck('Truth — a principle I believe',pendingForms.includes('truth')||pendingForms.includes('take'),function(v){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});if(v)pendingForms.push('truth');deskPersistCapture();}));
     var topic=host.querySelector('details');if(topic){var summary=topic.querySelector('summary'),input=topic.querySelector('input');function rename(){summary.textContent=deskCaptureTopics.length?'Topics · '+deskCaptureTopics.join(' · '):'+ Topics';}rename();new MutationObserver(function(){if(summary.textContent.startsWith('Tags')||summary.textContent==='+ Add tags')rename();}).observe(summary,{childList:true});if(input){input.placeholder='Add a topic…';input.setAttribute('aria-label','Topic');}}
     var existing=document.getElementById('simpleCaptureList');if(existing)existing.remove();
     var listMode=deskCaptureMaterial==='list';draft.hidden=listMode;document.getElementById('addBtn').textContent=listMode?'Save list':'Save thought';
@@ -10191,7 +10196,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   var simpleTruthFilter=false,simpleTestFilter=false;
   var simpleOldUnified=deskUnifiedEntries;
-  deskUnifiedEntries=function(){return (state.truths||[]).map(function(e){return {entry:e,kind:'truth'};}).concat((state.bits||[]).map(function(e){return {entry:e,kind:'bit'};})).filter(function(r){return (deskMaterialFilter==='all'||simpleType(r.entry)===deskMaterialFilter)&&simpleMatches(r.entry,r.kind);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});};
+  deskUnifiedEntries=function(){return (state.truths||[]).map(function(e){return {entry:e,kind:'truth'};}).concat((state.bits||[]).map(function(e){return {entry:e,kind:'bit'};})).filter(function(r){return (deskMaterialFilter==='all'||simpleHasType(r.entry,deskMaterialFilter))&&simpleMatches(r.entry,r.kind);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});};
   var simpleOldNotebook=deskRenderUnifiedNotebook;
   deskRenderUnifiedNotebook=function(){simpleOldNotebook();var host=document.getElementById('list');if(deskMaterialFilter!=='all'&&deskMaterialFilter!=='list')return;
     var ls=thoughtLists().filter(function(l){return simpleMatches(l,'list');}).sort(function(a,b){return (b.created||0)-(a.created||0);});
@@ -10210,21 +10215,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var simpleSearch=document.getElementById('searchBox');simpleSearch.placeholder='Search entries, working notes, lists or topics…';renderSearch=function(){document.getElementById('searchOut').innerHTML='';if(deskView==='pool')deskRenderUnifiedNotebook();};simpleSearch.oninput=renderSearch;
   deskRenderEntryExpanded=function(e,k){
     var box=el('div','desk-entry-expanded compact-entry-details'),type=simpleType(e);
-    var material=deskMaterialRow(type,function(v){if(v)e.materialType=v;else delete e.materialType;save();render();});box.appendChild(material);
+    var material=deskMaterialRow(type,function(v){simpleSetType(e,v);save();render();});box.appendChild(material);
     var meta=el('div','compact-entry-meta'),topics=el('div','compact-entry-topics');topics.appendChild(el('span','desk-entry-detail-label','Topics'));
     if(deskCardTagEdit===e.id){topics.classList.add('editing');topics.appendChild(deskExpandedTagControl(e));}
     else{var chips=el('div','compact-topic-chips');function edit(ev){ev.stopPropagation();deskCardTagEdit=e.id;render();}
       (e.tags||[]).forEach(function(t){var chip=el('button','compact-topic-chip',t);chip.type='button';chip.onclick=edit;chips.appendChild(chip);});
       var add=el('button','compact-topic-add',(e.tags||[]).length?'+':'+ Add');add.type='button';add.setAttribute('aria-label','Edit topics');add.onclick=edit;chips.appendChild(add);topics.appendChild(chips);}
     meta.appendChild(topics);var flags=el('div','compact-entry-flags');
-    if(type==='premise')flags.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));
+    if(deskMaterialHas(type,'premise'))flags.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));
     flags.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));meta.appendChild(flags);box.appendChild(meta);
     var bar=el('div','compact-entry-actions');box.appendChild(bar);var develop=studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});develop.classList.add('compact-develop');develop.appendChild(el('span',null,' →'));
     simpleSetPicker(bar,function(){return e.text||'';});
     var share=studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});share.classList.add('compact-share');share.title='Share';share.setAttribute('aria-label','Share');share.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';
     return box;
   };
-  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));}};
+  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){simpleSetType(e,v);save();deskRenderWorkbenchTags();}));}};
   document.querySelector('#deskEntryDetails summary span').textContent='Designations · Topics';var labels=document.querySelectorAll('#deskEntryDetails .desk-wb-detail-label');if(labels[0])labels[0].textContent='Designations';if(labels[1])labels[1].textContent='Topics';
   document.querySelectorAll('#workbenchOverlay button').forEach(function(b){if(b.textContent.trim()==='Explore a few versions'||b.id==='wbMove')b.hidden=true;});
   var wbActions=el('div','studio-tools');wbActions.id='devActions';document.getElementById('wbPad').after(wbActions);
@@ -10247,17 +10252,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   [revisionNew,revisionUpdate].forEach(function(btn){btn.addEventListener('pointerdown',function(){if(document.activeElement===revisionPad){var r=revisionRead();if(r)revisionSelection=r;}});});
   var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();});};
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
-  // Riff only uses the writer's own topics, not old entries or generated prompts.
-  function simpleRiffNext(){var topics=simpleTopics(),r=rangeState(),prev=rangeRound(),choices=topics.filter(function(t){return !prev||t!==prev.target;});if(!choices.length)choices=topics;if(!choices.length)return null;return rangeNew(choices[Math.floor(Math.random()*choices.length)]);}
+  // Spitball draws from the writer's own topics and explicitly designated premises.
+  function simpleRiffPool(){
+    var topics=simpleTopics().map(function(t){return {target:t,kind:'topic'};});
+    var premises=(state.truths||[]).concat(state.bits||[]).filter(function(e){return simpleHasType(e,'premise')&&String(e.text||'').trim();}).map(function(e){return {target:e.text,kind:'premise',sourceId:e.id,tags:(e.tags||[]).slice()};});
+    return topics.concat(premises);
+  }
+  function simpleRiffSame(a,b){return !!a&&!!b&&(a.sourceId||b.sourceId?a.sourceId===b.sourceId:a.target===b.target);}
+  function simpleRiffNext(){var pool=simpleRiffPool(),r=rangeState(),prev=rangeRound(),choices=pool.filter(function(t){return !simpleRiffSame(t,prev);});if(!choices.length)choices=pool;if(!choices.length)return null;var pick=choices[Math.floor(Math.random()*choices.length)],now=Date.now(),round={id:uid(),target:pick.target,kind:pick.kind,text:'',created:now,updated:now};if(pick.sourceId){round.sourceId=pick.sourceId;round.sourceTags=pick.tags;}r.rounds.unshift(round);r.current=round.id;save();return round;}
   deskRenderWriter=function(){
     var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.classList.add('spitball-page');h.setAttribute('aria-label','Spitball');
-    var topics=simpleTopics();if(!topics.length){h.appendChild(el('h1','desk-title','Spitball'));h.appendChild(el('p','desk-empty','Add a topic to this notebook to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}
-    var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();
+    var pool=simpleRiffPool();if(!pool.length){h.appendChild(el('h1','desk-title','Spitball'));h.appendChild(el('p','desk-empty','Add a topic or mark an entry as a premise to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}
+    var r=rangeRound();if(!r||!pool.some(function(t){return simpleRiffSame(t,r);}))r=simpleRiffNext();
     var promptHead=el('div','spitball-prompt-head');promptHead.appendChild(el('span','spitball-kicker','Spitball'));var shuffle=studioButton(promptHead,'Shuffle',function(){simpleRiffNext();deskRenderWriter();});shuffle.classList.add('spitball-shuffle');shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>');h.appendChild(promptHead);
-    h.appendChild(el('h1','spitball-topic',r.target));
+    var target=el('h1','spitball-topic',r.target);if(r.sourceId)target.classList.add('spitball-premise');h.appendChild(target);
     var count=el('div','spitball-count');function updateCount(){var n=deskWordCount(r.text||'');count.textContent=n+(n===1?' word':' words');}
     var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));updateCount();save();},true);pad.classList.add('range-pad');pad.placeholder='What about it?';pad.parentElement.classList.add('spitball-editor');h.appendChild(count);updateCount();
-    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');var actions=el('div','spitball-actions');keep.before(actions);actions.append(shuffle,keep);
+    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:r.sourceId?(r.sourceTags||[]).slice():[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');var actions=el('div','spitball-actions');keep.before(actions);actions.append(shuffle,keep);
   };
   // Compact More; old tools remain in the source and their records are retained.
   var drawer=document.querySelector('#drawerOverlay .drawer-list');
@@ -10532,7 +10543,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   Array.from(devOverlay.querySelectorAll('.wb-label')).forEach(function(n){if(n.textContent.trim().toLowerCase()==='tags')n.hidden=true;});
   document.getElementById('wbBitLabel').textContent='Original';devPad.placeholder='Develop the bit…';
   document.getElementById('wbShare').innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';document.getElementById('wbShare').setAttribute('aria-label','Share');
-  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleToggleTruth(e,false);if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleType(e)==='premise')h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
+  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleSetType(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleHasType(e,'premise'))h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
   renderWbTags=function(){var e=benchFind(),h=document.getElementById('wbTags');if(!e)return;h.innerHTML='';var chips=el('div','dev-topics');h.appendChild(chips);(e.tags||[]).forEach(function(t){studioButton(chips,t+' ×',function(){e.tags=e.tags.filter(function(x){return x!==t;});save();renderWbTags();});});var input=el('input','wb-angle-input');input.placeholder='Add topic…';input.setAttribute('list','developTopicOptions');var dl=el('datalist');dl.id='developTopicOptions';simpleTopics().filter(function(t){return !(e.tags||[]).includes(t);}).forEach(function(t){var o=el('option');o.value=t;dl.appendChild(o);});h.append(input,dl);function add(){var t=topicKey(input.value);if(!t)return;e.tags=deskNormalizeTopics((e.tags||[]).concat(t));save();renderWbTags();}input.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();add();}};studioButton(h,'Add',add);};
   var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devSetHighlight(false);revisionReset();deskRenderWorkbenchTags();renderWbTags();};
   var devStyle=document.createElement('style');devStyle.textContent=`
@@ -10711,6 +10722,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root #workbenchOverlay #devActions .revision-action:disabled{opacity:.4;cursor:default}
     :root #workbenchOverlay #devActions .revision-action:not(:disabled){background:var(--accent)!important;color:var(--onaccent)!important;border-color:var(--accent)!important}
     :root #deskWriter .spitball-topic{text-align:center}
+    :root #deskWriter .spitball-premise{font:500 clamp(19px,3vw,25px)/1.35 var(--serif);text-transform:none;white-space:pre-wrap;text-align:left;max-height:35vh;overflow:auto}
     @media(max-width:767px){
       :root .desk-nav button.active .nav-label{display:block;font:700 10px/1.2 BitsBlock,sans-serif;letter-spacing:.045em;text-transform:uppercase}
       :root .desk-nav button{min-height:66px;align-content:center;gap:3px}
