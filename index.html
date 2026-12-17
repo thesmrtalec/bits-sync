@@ -2879,9 +2879,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <button class="entry-share-close" id="entryShareClose" type="button">done</button>
       </div>
       <article class="entry-sheet" id="entryShareSheet"></article>
-      <label class="entry-share-options" id="entryShareOptions"><input id="entrySharePunchlines" type="checkbox" checked> Highlight punchlines</label>
+      <div class="entry-share-options" id="entryShareOptions"><label><input id="entryShareDate" type="checkbox"> Date</label><label><input id="entryShareTopics" type="checkbox"> Topics</label><label id="entrySharePunchlineOption"><input id="entrySharePunchlines" type="checkbox"> Highlight punchlines</label></div>
       <div class="entry-share-actions">
-        <button class="entry-share-copy" id="entryShareCopy" type="button">Copy full</button>
+        <button class="entry-share-copy" id="entryShareCopy" type="button">Copy text</button>
         <button class="entry-share-post" id="entrySharePost" type="button">Make post</button>
         <button class="entry-share-shot" id="entryShareShot" type="button">Screenshot</button>
       </div>
@@ -2905,11 +2905,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       </div>
       <div class="post-options-label">Include</div>
       <div class="post-options">
-        <label class="post-opt"><input id="postOptDate" type="checkbox" checked><span>Date</span></label>
-        <label class="post-opt"><input id="postOptNotes" type="checkbox" checked><span>Notes</span></label>
+        <label class="post-opt"><input id="postOptDate" type="checkbox"><span>Date</span></label>
+        <label class="post-opt"><input id="postOptNotes" type="checkbox"><span>Notes</span></label>
         <label class="post-opt"><input id="postOptAlternates" type="checkbox"><span>Alternate lines</span></label>
         <label class="post-opt"><input id="postOptPunchlines" type="checkbox"><span>Highlight punchlines</span></label>
-        <label class="post-opt"><input id="postOptTags" type="checkbox"><span>Tags</span></label>
+        <label class="post-opt"><input id="postOptTags" type="checkbox"><span>Topics</span></label>
         <label class="post-opt"><input id="postOptForms" type="checkbox"><span>Noticing</span></label>
         <label class="post-opt"><input id="postOptBrand" type="checkbox"><span>Just the Bits mark</span></label>
       </div>
@@ -2953,7 +2953,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.12";
+  var APP_VERSION = "v2.8.23";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -4363,7 +4363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       buildTagPicker(host, b, function () { wbTagEditing = false; renderWbTags(); });
     } else {
       var add = el("button", "add-tag-btn", "\uD83C\uDFF7\uFE0F");
-      add.title = "Add tags";
+      add.title = "Add topics";
       add.onclick = function () { wbTagEditing = true; renderWbTags(); };
       host.appendChild(add);
     }
@@ -8723,14 +8723,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   function deskSessionSteps(s) { return s.steps || DESK_STEPS; }
   // Development is independent of noticing, topic tags, and the worked status.
-  var deskMaterialDefs=[{key:'premise',label:'Premise',hint:'An idea or observation — find the comedic angle.'},{key:'setup',label:'Setup',hint:'A framed expectation — find the punchline.'},{key:'joke',label:'Joke',hint:'Has an intended punchline — not necessarily tested.'}];
+  var deskMaterialDefs=[{key:'premise',label:'Premise',hint:'An idea or observation worth exploring further.'},{key:'setup',label:'Setup',hint:'A framed expectation — find the punchline.'},{key:'joke',label:'Joke',hint:'Has an intended punchline — not necessarily tested.'}];
   var deskCaptureMaterial='',deskCaptureTopics=[],deskCaptureTopicDraft='',deskCaptureTopicsOpen=false,deskCaptureNoticingOpen=false;
   var deskMaterialFilter='all',deskTopicFilter='';
-  function deskMaterial(value){return deskMaterialDefs.some(function(d){return d.key===value;})?value:'';}
-  function deskMaterialLabel(value){var d=deskMaterialDefs.find(function(x){return x.key===value;});return d?d.label:'Unclassified';}
+  function deskMaterialKeys(value){var a=Array.isArray(value)?value:[value];return deskMaterialDefs.map(function(d){return d.key;}).filter(function(k){return a.includes(k);});}
+  function deskMaterial(value){var a=deskMaterialKeys(value);return a.length>1?a:a[0]||'';}
+  function deskMaterialHas(value,key){return deskMaterialKeys(value).includes(key);}
+  function deskMaterialToggle(value,key){var a=deskMaterialKeys(value);return deskMaterial(a.includes(key)?a.filter(function(k){return k!==key;}):a.concat(key));}
+  function deskMaterialLabel(value){return deskMaterialDefs.filter(function(d){return deskMaterialHas(value,d.key);}).map(function(d){return d.label;}).join(' · ')||'Unclassified';}
   function deskMaterialRow(value,change){
     var row=el('div','desk-material-row');row.setAttribute('role','group');row.setAttribute('aria-label','Material type — optional');
-    deskMaterialDefs.forEach(function(d){var on=value===d.key,b=el('button','desk-tag'+(on?' selected':''),d.label);b.type='button';b.title=d.hint;b.setAttribute('aria-pressed',String(on));b.onclick=function(){change(on?'':d.key);};row.appendChild(b);});return row;
+    deskMaterialDefs.forEach(function(d){var on=deskMaterialHas(value,d.key),b=el('button','desk-tag'+(on?' selected':''),d.label);b.type='button';b.title=d.hint;b.setAttribute('aria-pressed',String(on));b.onclick=function(){change(deskMaterialToggle(value,d.key));};row.appendChild(b);});return row;
   }
   function deskNormalizeTopics(values){return Array.from(new Set((values||[]).map(function(t){return String(t).trim().toLowerCase();}).filter(Boolean)));}
   function deskCaptureTopicValues(){return deskNormalizeTopics(deskCaptureTopics.concat(deskCaptureTopicDraft.split(/[,\n]/)));}
@@ -8742,7 +8745,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var host=document.getElementById('deskCaptureTags');if(!host)return;host.innerHTML='';
     host.appendChild(el('div','desk-material-label','What have you got?'));
     host.appendChild(deskMaterialRow(deskCaptureMaterial,function(next){deskCaptureMaterial=next;deskRenderCaptureTags();deskPersistCapture();}));
-    var def=deskMaterialDefs.find(function(d){return d.key===deskCaptureMaterial;});if(def)host.appendChild(el('div','desk-material-hint',def.hint));
+    var defs=deskMaterialDefs.filter(function(d){return deskMaterialHas(deskCaptureMaterial,d.key);});if(defs.length===1)host.appendChild(el('div','desk-material-hint',defs[0].hint));
     var topics=document.createElement('details');topics.className='desk-capture-extra';topics.open=deskCaptureTopicsOpen;var summary=el('summary',null);summary.textContent=deskCaptureTopics.length?'Tags · '+deskCaptureTopics.join(' · '):'+ Add tags';topics.appendChild(summary);topics.ontoggle=function(){deskCaptureTopicsOpen=topics.open;};
     var inputRow=el('div','tag-input-row'),inp=el('input','tag-input');inp.type='text';inp.placeholder='Type a tag…';inp.setAttribute('aria-label','Topic tag');inp.value=deskCaptureTopicDraft;
     var chips=el('div','tag-suggest desk-capture-topic-chips');
@@ -9208,7 +9211,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var bits=(state.bits||[]).map(function(x){return {entry:x,kind:'bit'};});
     return truths.concat(bits).filter(function(row){
       var worked=deskIsWorked(row.entry,row.kind);
-      return (deskMaterialFilter==='all'||deskMaterial(row.entry.materialType)===(deskMaterialFilter==='unclassified'?'':deskMaterialFilter))&&(!deskTopicFilter||(row.entry.tags||[]).some(function(t){return String(t).toLowerCase()===deskTopicFilter;}))&&(!stuffLens||lensMatch(row.entry,stuffLens))&&(!deskOnlyStarred||row.entry.flag)&&(deskNotebookStatus==='all'||(deskNotebookStatus==='worked'?worked:!worked));
+      return (deskMaterialFilter==='all'||(deskMaterialFilter==='unclassified'?!simpleType(row.entry):simpleHasType(row.entry,deskMaterialFilter)))&&(!deskTopicFilter||(row.entry.tags||[]).some(function(t){return String(t).toLowerCase()===deskTopicFilter;}))&&(!stuffLens||lensMatch(row.entry,stuffLens))&&(!deskOnlyStarred||row.entry.flag)&&(deskNotebookStatus==='all'||(deskNotebookStatus==='worked'?worked:!worked));
     }).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});
   }
   function deskRenderUnifiedNotebook(){
@@ -9235,7 +9238,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     panel.hidden=deskView!=='pool';
     var pool=(state.truths||[]).concat(state.bits||[]),host=document.getElementById('deskFilterChoices');host.innerHTML='';
     var types=document.getElementById('deskMaterialFilters');types.innerHTML='';
-    [{key:'all',label:'All material'},{key:'premise',label:'Premises'},{key:'setup',label:'Setups'},{key:'joke',label:'Jokes'},{key:'unclassified',label:'Unclassified'}].forEach(function(d){var n=d.key==='all'?pool.length:pool.filter(function(x){return deskMaterial(x.materialType)===(d.key==='unclassified'?'':d.key);}).length;var on=deskMaterialFilter===d.key,b=el('button','desk-btn'+(on?' active':''),d.label+' · '+n);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=function(){deskMaterialFilter=d.key;render();};types.appendChild(b);});
+    [{key:'all',label:'All material'},{key:'premise',label:'Premises'},{key:'setup',label:'Setups'},{key:'joke',label:'Jokes'},{key:'unclassified',label:'Unclassified'}].forEach(function(d){var n=d.key==='all'?pool.length:pool.filter(function(x){return (d.key==='unclassified'?!simpleType(x):simpleHasType(x,d.key));}).length;var on=deskMaterialFilter===d.key,b=el('button','desk-btn'+(on?' active':''),d.label+' · '+n);b.type='button';b.setAttribute('aria-pressed',String(on));b.onclick=function(){deskMaterialFilter=d.key;render();};types.appendChild(b);});
     host.appendChild(el('div','desk-material-label','Subject tags'));
     var topic=document.createElement('select');topic.className='desk-topic-filter';topic.setAttribute('aria-label','Filter by subject tag');var opt=document.createElement('option');opt.value='';opt.textContent='All subjects';topic.appendChild(opt);
     var names=simpleTopics();if(deskTopicFilter&&!names.includes(deskTopicFilter))names.unshift(deskTopicFilter);names.forEach(function(t){var o=document.createElement('option');o.value=t;o.textContent=t;topic.appendChild(o);});topic.value=deskTopicFilter;topic.onchange=function(){deskTopicFilter=topic.value;render();};host.appendChild(topic);
@@ -9270,7 +9273,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(previousEnd<0 || /[^\t ]/.test(text.slice(previousEnd,range.start))) count++;
       previousEnd=range.end;
     });
-    return deskWordCount(text)+' words · '+count+(count===1?' punchline':' punchlines');
+    return deskWordCount(text)+' words'+(count?' · '+count+(count===1?' punchline':' punchlines'):'');
   }
   function deskOpenReader(entry,kind,origin){
     var dialog=document.getElementById('entryReader');
@@ -9345,7 +9348,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function deskBenchShowEntry(){
     var bit=document.getElementById('wbBit'),preview=document.getElementById('deskOriginal');
     var entry=benchFind();
-    if(entry) paintPunchlines(preview,entry.text,entry.punchlines||[]);
+    if(entry) devPaintWords(preview,entry.text,entry.punchlines||[]);
     bit.hidden=true;preview.hidden=false;
   }
   function deskBenchRefresh(){
@@ -9399,11 +9402,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if(!deskBenchActive){scroll=overlay.scrollTop;fullHeight=Math.max(fullHeight,viewport?viewport.height:innerHeight);sawKeyboard=false;}
         if(deskBenchActive)deskBenchActive.classList.remove('desk-bench-active');deskBenchActive=field;field.classList.add('desk-bench-active');document.body.classList.add('bench-typing');update();
       });
-      if(field!==angle)field.oninput=function(){status.textContent=saveWorkbench()===false?'Could not save. Keep this open.':'Saved on device';deskBenchGrow(field);};
+      if(field!==angle)field.oninput=function(){status.textContent=saveWorkbench()===false?'Could not save. Keep this open.':'';deskBenchGrow(field);};
       field.addEventListener('blur',function(){setTimeout(function(){if(deskBenchActive&&!inner.contains(document.activeElement))closeKeyboard();},0);});
     });
     // Pull the optional line input into the same flex layout while typing.
     var dismiss=deskButton('Done editing',function(){
+      if(deskBenchActive===pad&&typeof revisionRead==='function'){var chosen=revisionRead();if(chosen){revisionSelection=chosen;revisionButtons();}}
       if(deskBenchActive)deskBenchActive.blur();
       closeKeyboard();
       if(!bit.hidden) deskBenchShowEntry();
@@ -9434,14 +9438,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return new Date(ts).toLocaleDateString("en-US", {month:"long",day:"numeric",year:"numeric"});
   }
   function deskEntryKindLabel(kind){ return kind === "bit" ? "Bit" : "Stuff"; }
-  function deskEntryFullText(entry, kind) {
-    if (!entry) return "";
-    var parts=[], body=String(entry.text||"").trim(); if(body)parts.push(body);
-    var forms=deskTagText(entry.forms); if(forms)parts.push("Noticing: "+forms);
-    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();}); if(tags.length)parts.push("Tags: "+tags.join(" · "));
-    var notes=String(entry.workshop||"").trim(); if(notes)parts.push("Notes\n"+notes);
-    var when=deskEntryDate(entry); if(when)parts.push("Date: "+when);
-    return parts.join("\n\n");
+  function deskEntryFullText(entry,kind){
+    if(!entry)return '';
+    var parts=[],body=String(entry.text||'').trim();if(body)parts.push(body);
+    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();});
+    if(deskPostChecked('entryShareTopics')&&tags.length)parts.push('Topics: '+tags.join(' · '));
+    var when=deskEntryDate(entry);if(deskPostChecked('entryShareDate')&&when)parts.push(when);
+    return parts.join('\n\n');
   }
   function deskSheetSection(label,value,kind){
     if(!value || (Array.isArray(value)&&!value.length))return null;
@@ -9451,24 +9454,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     return sec;
   }
   function deskRenderEntryShare(entry,kind){
-    var sheet=document.getElementById("entryShareSheet"); sheet.innerHTML="";
-    var when=deskEntryDate(entry); if(when)sheet.appendChild(el("div","entry-sheet-date",when));
-    var ranges=entry.punchlines||[];
-    document.getElementById('entryShareOptions').hidden=!ranges.length;
-    var body=el("div","entry-sheet-text");
-    paintPunchlines(body,entry.text||'',deskPostChecked('entrySharePunchlines')?ranges:[]);
-    sheet.appendChild(body);
-    var forms=deskTagText(entry.forms),tags=(entry.tags||[]).filter(function(t){return String(t).trim();}),notes=String(entry.workshop||"").trim();
-    var meta=[deskSheetSection("Noticing",forms,"meta"),deskSheetSection("Tags",tags,"meta")].filter(Boolean);
-    if(meta.length||notes)sheet.appendChild(el("div","entry-sheet-rule"));
-    meta.forEach(function(n){sheet.appendChild(n);});
-    if(notes){ if(meta.length)sheet.appendChild(el("div","entry-sheet-rule")); sheet.appendChild(deskSheetSection("Notes",notes,"notes")); }
+    var sheet=document.getElementById('entryShareSheet');sheet.innerHTML='';
+    var when=deskEntryDate(entry);if(when&&deskPostChecked('entryShareDate'))sheet.appendChild(el('div','entry-sheet-date',when));
+    var ranges=entry.punchlines||[];document.getElementById('entrySharePunchlineOption').hidden=!ranges.length;
+    var body=el('div','entry-sheet-text');paintPunchlines(body,entry.text||'',deskPostChecked('entrySharePunchlines')?ranges:[]);sheet.appendChild(body);
+    var tags=(entry.tags||[]).filter(function(t){return String(t).trim();});
+    if(deskPostChecked('entryShareTopics')&&tags.length){sheet.appendChild(el('div','entry-sheet-rule'));sheet.appendChild(deskSheetSection('Topics',tags,'meta'));}
   }
   function deskOpenEntryShare(entry,kind){
     if(!entry)return;
     var active=document.activeElement; if(active&&typeof active.blur==="function")active.blur();
     deskSharingEntry=entry; deskSharingKind=kind||"truth";
-    document.getElementById('entrySharePunchlines').checked=true;
+    ['entryShareDate','entryShareTopics','entrySharePunchlines'].forEach(function(id){document.getElementById(id).checked=false;});
     deskRenderEntryShare(entry,deskSharingKind);
     var overlay=document.getElementById("entryShareOverlay"); overlay.classList.remove("screenshot"); overlay.classList.add("open"); overlay.scrollTop=0; overlay.setAttribute("aria-hidden","false");
   }
@@ -9526,6 +9523,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   function deskOpenPostMaker(entry){
     if(!entry)return; deskPostEntry=entry;deskPostMode='journal';
+    document.querySelectorAll('#postOverlay .post-options input').forEach(function(i){i.checked=false;});[['postOptDate','entryShareDate'],['postOptTags','entryShareTopics'],['postOptPunchlines','entrySharePunchlines']].forEach(function(pair){document.getElementById(pair[0]).checked=deskSharingEntry===entry&&deskPostChecked(pair[1]);});
     document.querySelectorAll('[data-post-mode]').forEach(function(b){b.classList.toggle('on',b.dataset.postMode===deskPostMode);});
     document.getElementById('postExcerpt').value=String(entry.text||'').trim(); document.getElementById('postExcerptWrap').classList.remove('show');
     var o=document.getElementById('postOverlay');o.classList.add('open');o.scrollTop=0;o.setAttribute('aria-hidden','false');deskRenderPostMaker();
@@ -9547,7 +9545,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(opts.date){textLines(deskEntryDate(entry).toUpperCase(),18,DESK_POST_MONO,'faint',28,'500',false,'date');gap(34);}
     var body=deskPostBody(entry,mode);textLines(body,mode==='excerpt'?58:52,DESK_POST_SERIF,'ink',mode==='excerpt'?76:70,'400',false,'body');gap(26);
     var has=false;function meta(label,value){if(value&&(!Array.isArray(value)||value.length)){section(label,value,'meta',!has);has=true;}}
-    if(opts.forms)meta('Noticing',deskTagText(entry.forms));if(opts.tags)meta('Tags',(entry.tags||[]).filter(function(t){return String(t).trim();}));if(opts.notes&&String(entry.workshop||'').trim())section('Notes',String(entry.workshop||'').trim(),'notes',true);
+    if(opts.forms)meta('Noticing',deskTagText(entry.forms));if(opts.tags)meta('Topics',(entry.tags||[]).filter(function(t){return String(t).trim();}));if(opts.notes&&String(entry.workshop||'').trim())section('Notes',String(entry.workshop||'').trim(),'notes',true);
     if(opts.alternates) section('Alternate lines',deskPostAlternateText(entry),'meta',true);
     return lines;
   }
@@ -9568,7 +9566,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function deskPostMetaBlock(entry,opts){
     var lines=[],m=document.createElement('canvas').getContext('2d'),maxW=820;function gap(h){lines.push({k:'gap',h:h});}function txt(v,px,fam,color,lh,weight,role){if(!String(v||'').trim())return;var f=deskPostFont(px,fam,weight,false);deskPostWrap(m,v,f,maxW).forEach(function(t){lines.push({k:t===''?'gap':'text',text:t,font:f,color:color,h:t===''?lh*.55:lh,size:px,role:role||''});});}
     var forms=opts.forms?deskTagText(entry.forms):'',tags=opts.tags?(entry.tags||[]).filter(function(t){return String(t).trim();}).join(' · '):'';
-    if(forms){txt('Noticing',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(forms,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}if(tags){txt('Tags',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(tags,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}return lines;
+    if(forms){txt('Noticing',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(forms,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}if(tags){txt('Topics',15,DESK_POST_SANS,'muted',22,'600','meta-label');gap(8);txt(tags,22,DESK_POST_SANS,'muted',31,'400','meta-value');gap(20);}return lines;
   }
   function deskPostCarouselPages(entry,opts){
     var pages=deskPostCarouselBodyPages(String(entry.text||'').trim(),opts.date?deskEntryDate(entry):'',1320),notes=String(entry.workshop||'').trim();if(opts.notes&&notes)pages=pages.concat(deskPostPaginate(deskPostCarouselBlock(notes,'Notes','',48,'notes'),1320));
@@ -9675,10 +9673,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var classicOpen=openWorkbench;openWorkbench=function(id,kind){deskExpandedEntry=null;classicOpen(id,kind);document.getElementById('wbTitle').textContent='Workbench';};
 
     document.getElementById('entryShareClose').onclick=deskCloseEntryShare;
-    document.getElementById('entrySharePunchlines').onchange=function(){
-      if(deskSharingEntry) deskRenderEntryShare(deskSharingEntry,deskSharingKind);
-    };
-    document.getElementById('entryShareCopy').onclick=function(e){e.stopPropagation();if(deskSharingEntry)copyText(deskEntryFullText(deskSharingEntry,deskSharingKind));};
+    ['entryShareDate','entryShareTopics','entrySharePunchlines'].forEach(function(id){document.getElementById(id).onchange=function(){if(deskSharingEntry)deskRenderEntryShare(deskSharingEntry,deskSharingKind);};});
+    document.getElementById('entryShareCopy').onclick=function(e){e.stopPropagation();if(!deskSharingEntry)return;var plain=deskEntryFullText(deskSharingEntry,deskSharingKind);
+      if(deskPostChecked('entrySharePunchlines')&&navigator.clipboard&&navigator.clipboard.write&&typeof ClipboardItem!=='undefined'){
+        var sheet=document.getElementById('entryShareSheet').cloneNode(true);sheet.querySelectorAll('mark').forEach(function(m){m.style.backgroundColor='#ffdc78';m.style.color='#271e10';});sheet.querySelector('.entry-sheet-text').style.whiteSpace='pre-wrap';
+        navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([sheet.innerHTML],{type:'text/html'})})]).then(function(){flashCopied();buzz();},function(){copyText(plain);});return;
+      }copyText(plain);};
     document.getElementById('entrySharePost').onclick=function(e){e.stopPropagation();if(deskSharingEntry)deskOpenPostMaker(deskSharingEntry);};
     document.getElementById('entryShareShot').onclick=function(e){e.stopPropagation();var o=document.getElementById('entryShareOverlay');o.classList.add('screenshot');o.scrollTop=0;};
     document.getElementById('entryShareOverlay').onclick=function(e){if(this.classList.contains('screenshot')){this.classList.remove('screenshot');e.preventDefault();}};
@@ -10069,7 +10069,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var d=v.data||{};
     if(volumeTab==='entries'){
       var results=el('div');var search=studioField(volumePanel,'Search this volume',volumeQuery,function(q){volumeQuery=q;paint();});search.type='search';volumePanel.appendChild(results);
-      function paint(){results.innerHTML='';var q=volumeQuery.toLowerCase().trim(),rows=volumeEntries(v).filter(function(r){return !q||JSON.stringify(r.entry).toLowerCase().includes(q);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});if(!rows.length)results.appendChild(el('p','studio-hint','No matching entries.'));rows.forEach(function(row){var e=row.entry,card=el('article','volume-record');card.appendChild(el('span','studio-hint',volumeDate(e.created)+(e.flag?' · ★':'')+(e.materialType?' · '+e.materialType:'')));volumeText(card,e.text);if(e.workshop)volumeText(card,e.workshop);if(e.angles&&e.angles.length)e.angles.forEach(function(a){volumeText(card,typeof a==='string'?a:a.text||JSON.stringify(a));});studioButton(card,'Carry forward',function(){volumeCarry(v,row);});results.appendChild(card);});}paint();
+      function paint(){results.innerHTML='';var q=volumeQuery.toLowerCase().trim(),rows=volumeEntries(v).filter(function(r){return !q||JSON.stringify(r.entry).toLowerCase().includes(q);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});if(!rows.length)results.appendChild(el('p','studio-hint','No matching entries.'));rows.forEach(function(row){var e=row.entry,card=el('article','volume-record');card.appendChild(el('span','studio-hint',volumeDate(e.created)+(e.flag?' · ★':'')+(simpleType(e)?' · '+deskMaterialLabel(simpleType(e)):'')));volumeText(card,e.text);if(e.workshop)volumeText(card,e.workshop);if(e.angles&&e.angles.length)e.angles.forEach(function(a){volumeText(card,typeof a==='string'?a:a.text||JSON.stringify(a));});studioButton(card,'Carry forward',function(){volumeCarry(v,row);});results.appendChild(card);});}paint();
     }else if(volumeTab==='topics'){
       var names=volumeTopicNames(d);
       if(!names.length)volumePanel.appendChild(el('p','studio-hint','No topics in this volume.'));
@@ -10128,7 +10128,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var volumeStyle=document.createElement('style');volumeStyle.textContent='.volume-overlay[hidden]{display:none!important}.volume-overlay{position:fixed;inset:0;z-index:100001;background:#0008;display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:20px;box-sizing:border-box}.volume-panel{width:min(100%,680px);background:var(--bg,#f4f0e7);color:var(--ink,#24221d);padding:24px;box-sizing:border-box;margin:auto 0;max-height:90dvh;overflow:auto;border:1px solid var(--rule,#8885);border-radius:12px}.volume-panel h1{font:32px Georgia,serif;margin:12px 0}.volume-panel h2{font:23px Georgia,serif}.volume-record{padding:15px 0;border-bottom:1px solid var(--rule,#8885)}.volume-text{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.5 Georgia,serif;margin:10px 0}.volume-caption{background:none;border:0;color:var(--accent2);font:12px var(--mono);padding:12px 0;text-align:left;cursor:pointer}.volume-group{margin:15px 0;border-bottom:1px solid var(--rule,#8885);padding:10px 0}.volume-group summary{cursor:pointer}.volume-panel button[aria-pressed=true]{border:2px solid currentColor}@media(max-width:600px){.volume-overlay{padding:8px}.volume-panel{padding:16px;max-height:94dvh}}';document.head.appendChild(volumeStyle);
 
   // v2.8: two creation surfaces and one notebook. Preserve all historical fields.
-  function simpleType(e){return deskMaterial(e.materialType)||((isTruth(e)||hasForm(e,'take'))?'premise':'');}
+  function simpleType(e){var a=deskMaterialKeys(e.materialType);if(simpleTruth(e)||hasForm(e,'premise'))a.push('premise');return deskMaterial(a);}
+  function simpleSetType(e,v){var keys=deskMaterialKeys(v);if(!keys.includes('premise'))e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take'&&f!=='premise';});var m=deskMaterial(keys);if(m)e.materialType=m;else delete e.materialType;}
+  function simpleHasType(e,key){return deskMaterialHas(simpleType(e),key);}
   function volumeTopicNames(data){
     data=data||{};return deskNormalizeTopics((Array.isArray(data.volumeTopics)?data.volumeTopics:[]).concat((data.truths||[]).concat(data.bits||[],data.thoughtLists||[]).flatMap(function(e){return e.tags||[];}))).sort(function(a,b){return a.localeCompare(b);});
   }
@@ -10143,7 +10145,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function promptVolumeTopic(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw)){simpleSearch.value='';render();}}
 
   function simpleTruth(e){return isTruth(e)||hasForm(e,'take');}
-  function simpleToggleTruth(e,on){e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take';});if(on){e.forms.push('truth');e.materialType='premise';}}
+  function simpleToggleTruth(e,on){e.forms=(e.forms||[]).filter(function(f){return f!=='truth'&&f!=='take';});if(on){e.forms.push('truth');e.materialType=deskMaterial(deskMaterialKeys(e.materialType).concat('premise'));}}
   function simpleCheck(label,checked,fn){var l=el('label','simple-check'),i=el('input');i.type='checkbox';i.checked=checked;i.onchange=function(){fn(i.checked);};l.append(i,document.createTextNode(label));return l;}
   function simpleSetPicker(host,text,label){
     var sets=state.sets||[],sel=el('select','desk-topic-filter');sel.setAttribute('aria-label',label||'Add to set');var first=el('option',null,sets.length?(label||'Add to set…'):'No sets yet');first.value='';sel.appendChild(first);
@@ -10172,8 +10174,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     listBtn.className='desk-tag'+(deskCaptureMaterial==='list'?' selected':'');listBtn.setAttribute('aria-pressed',String(deskCaptureMaterial==='list'));rows.appendChild(listBtn);
     var old=host.lastElementChild;if(old&&old.tagName==='DETAILS')old.remove();
     var label=host.querySelector('.desk-material-label');if(label)label.textContent='Material · optional';
-    rows.querySelectorAll('button').forEach(function(b){if(b===listBtn)return;var fn=b.onclick;b.onclick=function(){if(b.textContent!=='Premise')pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});fn();};});
-    if(deskCaptureMaterial==='premise')rows.after(simpleCheck('Truth — a principle I believe',pendingForms.includes('truth')||pendingForms.includes('take'),function(v){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});if(v)pendingForms.push('truth');deskPersistCapture();}));
+    rows.querySelectorAll('button').forEach(function(b){if(b===listBtn)return;var fn=b.onclick;b.onclick=function(){fn();if(!deskMaterialHas(deskCaptureMaterial,'premise')){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});deskPersistCapture();}};});
+    if(deskMaterialHas(deskCaptureMaterial,'premise'))rows.after(simpleCheck('Truth — a principle I believe',pendingForms.includes('truth')||pendingForms.includes('take'),function(v){pendingForms=pendingForms.filter(function(f){return f!=='truth'&&f!=='take';});if(v)pendingForms.push('truth');deskPersistCapture();}));
     var topic=host.querySelector('details');if(topic){var summary=topic.querySelector('summary'),input=topic.querySelector('input');function rename(){summary.textContent=deskCaptureTopics.length?'Topics · '+deskCaptureTopics.join(' · '):'+ Topics';}rename();new MutationObserver(function(){if(summary.textContent.startsWith('Tags')||summary.textContent==='+ Add tags')rename();}).observe(summary,{childList:true});if(input){input.placeholder='Add a topic…';input.setAttribute('aria-label','Topic');}}
     var existing=document.getElementById('simpleCaptureList');if(existing)existing.remove();
     var listMode=deskCaptureMaterial==='list';draft.hidden=listMode;document.getElementById('addBtn').textContent=listMode?'Save list':'Save thought';
@@ -10194,7 +10196,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   var simpleTruthFilter=false,simpleTestFilter=false;
   var simpleOldUnified=deskUnifiedEntries;
-  deskUnifiedEntries=function(){return (state.truths||[]).map(function(e){return {entry:e,kind:'truth'};}).concat((state.bits||[]).map(function(e){return {entry:e,kind:'bit'};})).filter(function(r){return (deskMaterialFilter==='all'||simpleType(r.entry)===deskMaterialFilter)&&simpleMatches(r.entry,r.kind);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});};
+  deskUnifiedEntries=function(){return (state.truths||[]).map(function(e){return {entry:e,kind:'truth'};}).concat((state.bits||[]).map(function(e){return {entry:e,kind:'bit'};})).filter(function(r){return (deskMaterialFilter==='all'||simpleHasType(r.entry,deskMaterialFilter))&&simpleMatches(r.entry,r.kind);}).sort(function(a,b){return (b.entry.created||0)-(a.entry.created||0);});};
   var simpleOldNotebook=deskRenderUnifiedNotebook;
   deskRenderUnifiedNotebook=function(){simpleOldNotebook();var host=document.getElementById('list');if(deskMaterialFilter!=='all'&&deskMaterialFilter!=='list')return;
     var ls=thoughtLists().filter(function(l){return simpleMatches(l,'list');}).sort(function(a,b){return (b.created||0)-(a.created||0);});
@@ -10211,18 +10213,63 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   };
   document.querySelector('.desk-status-tabs').hidden=true;document.getElementById('deskClearFilters').onclick=function(){deskOnlyStarred=false;deskTopicFilter='';simpleTruthFilter=false;simpleTestFilter=false;deskMaterialFilter='all';document.getElementById('searchBox').value='';render();};
   var simpleSearch=document.getElementById('searchBox');simpleSearch.placeholder='Search entries, working notes, lists or topics…';renderSearch=function(){document.getElementById('searchOut').innerHTML='';if(deskView==='pool')deskRenderUnifiedNotebook();};simpleSearch.oninput=renderSearch;
-  deskRenderEntryExpanded=function(e,k){var box=el('div','desk-entry-expanded');box.appendChild(deskDetailRow('Material',deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();render();})));box.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));box.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));box.appendChild(deskDetailRow('Topics',deskExpandedTagControl(e)));var bar=el('div','studio-tools');box.appendChild(bar);studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});simpleSetPicker(bar,function(){return e.text||'';});return box;};
-  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));}};
+  deskRenderEntryExpanded=function(e,k){
+    var box=el('div','desk-entry-expanded compact-entry-details'),type=simpleType(e);
+    var material=deskMaterialRow(type,function(v){simpleSetType(e,v);save();render();});box.appendChild(material);
+    var meta=el('div','compact-entry-meta'),topics=el('div','compact-entry-topics');topics.appendChild(el('span','desk-entry-detail-label','Topics'));
+    if(deskCardTagEdit===e.id){topics.classList.add('editing');topics.appendChild(deskExpandedTagControl(e));}
+    else{var chips=el('div','compact-topic-chips');function edit(ev){ev.stopPropagation();deskCardTagEdit=e.id;render();}
+      (e.tags||[]).forEach(function(t){var chip=el('button','compact-topic-chip',t);chip.type='button';chip.onclick=edit;chips.appendChild(chip);});
+      var add=el('button','compact-topic-add',(e.tags||[]).length?'+':'+ Add');add.type='button';add.setAttribute('aria-label','Edit topics');add.onclick=edit;chips.appendChild(add);topics.appendChild(chips);}
+    meta.appendChild(topics);var flags=el('div','compact-entry-flags');
+    if(deskMaterialHas(type,'premise'))flags.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();render();}));
+    flags.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();render();}));meta.appendChild(flags);box.appendChild(meta);
+    var bar=el('div','compact-entry-actions');box.appendChild(bar);var develop=studioButton(bar,'Develop',function(){openWorkbench(e.id,k);});develop.classList.add('compact-develop');develop.appendChild(el('span',null,' →'));
+    simpleSetPicker(bar,function(){return e.text||'';});
+    var share=studioButton(bar,'Share',function(){deskOpenEntryShare(e,k);});share.classList.add('compact-share');share.title='Share';share.setAttribute('aria-label','Share');share.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';
+    return box;
+  };
+  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e||!h)return;h.innerHTML='';h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));var m=document.getElementById('deskWorkbenchMaterial');if(m){m.innerHTML='';m.appendChild(deskMaterialRow(simpleType(e),function(v){simpleSetType(e,v);save();deskRenderWorkbenchTags();}));}};
   document.querySelector('#deskEntryDetails summary span').textContent='Designations · Topics';var labels=document.querySelectorAll('#deskEntryDetails .desk-wb-detail-label');if(labels[0])labels[0].textContent='Designations';if(labels[1])labels[1].textContent='Topics';
   document.querySelectorAll('#workbenchOverlay button').forEach(function(b){if(b.textContent.trim()==='Explore a few versions'||b.id==='wbMove')b.hidden=true;});
   var wbActions=el('div','studio-tools');wbActions.id='devActions';document.getElementById('wbPad').after(wbActions);
-  studioButton(wbActions,'Save as new',function(){var e=benchFind(),pad=document.getElementById('wbPad'),t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!e||!t)return;var start=pad.value.indexOf(t,pad.selectionStart===pad.selectionEnd?0:pad.selectionStart);if(start<0)start=pad.value.indexOf(t);state.truths.unshift({id:uid(),text:t,tags:(e.tags||[]).slice(),punchlines:punchlinesInSlice(e.workshopPunchlines||[],start,start+t.length),created:Date.now(),src:e.id});save();toast('Saved as new entry.');});
-  studioButton(wbActions,'Update original',function(){var e=benchFind(),t=document.getElementById('wbPad').value.trim();if(!e||!t||!confirm('Replace the original with the working page?'))return;updatePunchlineText(e,t);var start=document.getElementById('wbPad').value.indexOf(t);e.punchlines=punchlinesInSlice(e.workshopPunchlines||[],start,start+t.length);document.getElementById('wbBit').value=t;saveWorkbench();deskBenchShowEntry();});
+  var revisionPad=document.getElementById('wbPad'),revisionSelection=null;
+  function revisionRead(){
+    var value=revisionPad.value,a=revisionPad.selectionStart,b=revisionPad.selectionEnd,raw=value.slice(a,b),t=raw.trim();
+    if(!t||b<=a)return null;
+    a+=raw.length-raw.trimStart().length;return {value:value,start:a,end:a+t.length,text:t};
+  }
+  function revisionButtons(){var enabled=!!revisionSelection&&!devHighlightOn;revisionNew.disabled=!enabled;revisionUpdate.disabled=!enabled;}
+  function revisionTrack(){revisionSelection=revisionRead();revisionButtons();}
+  function revisionReset(){revisionSelection=null;revisionButtons();}
+  function revisionGet(){return revisionSelection&&revisionSelection.value===revisionPad.value&&!devHighlightOn?revisionSelection:null;}
+  var revisionNew=studioButton(wbActions,'Save as new',function(){var e=benchFind(),r=revisionGet();if(!e||!r)return;var n={id:uid(),text:r.text,tags:(e.tags||[]).slice(),punchlines:punchlinesInSlice(e.workshopPunchlines||[],r.start,r.end),created:Date.now(),src:e.id};state.truths.unshift(n);if(save()===false){state.truths=state.truths.filter(function(x){return x!==n;});return;}revisionReset();toast('Saved as new entry.');});
+  var revisionUpdate=studioButton(wbActions,'Update original',function(){var e=benchFind(),r=revisionGet();if(!e||!r||!confirm('Replace the original with the selected text?'))return;var marks=punchlinesInSlice(e.workshopPunchlines||[],r.start,r.end);updatePunchlineText(e,r.text);e.punchlines=marks;document.getElementById('wbBit').value=r.text;saveWorkbench();deskBenchShowEntry();revisionReset();});
+  revisionNew.classList.add('revision-action');revisionUpdate.classList.add('revision-action');revisionNew.disabled=true;revisionUpdate.disabled=true;revisionNew.title='Select the passage in Working Notes to save as new';revisionUpdate.title='Select the passage in Working Notes to replace the original';
+  ['select','keyup','pointerup','touchend'].forEach(function(name){revisionPad.addEventListener(name,revisionTrack);});
+  document.addEventListener('selectionchange',function(){if(document.activeElement===revisionPad)revisionTrack();});
+  revisionPad.addEventListener('input',revisionReset);
+  [revisionNew,revisionUpdate].forEach(function(btn){btn.addEventListener('pointerdown',function(){if(document.activeElement===revisionPad){var r=revisionRead();if(r)revisionSelection=r;}});});
   var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();});};
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
-  // Riff only uses the writer's own topics, not old entries or generated prompts.
-  function simpleRiffNext(){var topics=simpleTopics(),r=rangeState(),prev=rangeRound(),choices=topics.filter(function(t){return !prev||t!==prev.target;});if(!choices.length)choices=topics;if(!choices.length)return null;return rangeNew(choices[Math.floor(Math.random()*choices.length)]);}
-  deskRenderWriter=function(){var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.appendChild(el('h1','desk-title','Riff'));var topics=simpleTopics();if(!topics.length){h.appendChild(el('p','desk-empty','Add a topic to this notebook to start riffing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}var r=rangeRound();if(!r||!topics.includes(r.target))r=simpleRiffNext();var bar=el('div','studio-tools');h.appendChild(bar);studioButton(bar,'Shuffle topic',function(){simpleRiffNext();deskRenderWriter();});h.appendChild(el('h2','desk-title',r.target));var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));save();},true);pad.classList.add('range-pad');pad.placeholder='Run with it…';studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});};
+  // Spitball draws from the writer's own topics and explicitly designated premises.
+  function simpleRiffPool(){
+    var topics=simpleTopics().map(function(t){return {target:t,kind:'topic'};});
+    var premises=(state.truths||[]).concat(state.bits||[]).filter(function(e){return simpleHasType(e,'premise')&&String(e.text||'').trim();}).map(function(e){return {target:e.text,kind:'premise',sourceId:e.id,tags:(e.tags||[]).slice()};});
+    return topics.concat(premises);
+  }
+  function simpleRiffSame(a,b){return !!a&&!!b&&(a.sourceId||b.sourceId?a.sourceId===b.sourceId:a.target===b.target);}
+  function simpleRiffNext(){var pool=simpleRiffPool(),r=rangeState(),prev=rangeRound(),choices=pool.filter(function(t){return !simpleRiffSame(t,prev);});if(!choices.length)choices=pool;if(!choices.length)return null;var pick=choices[Math.floor(Math.random()*choices.length)],now=Date.now(),round={id:uid(),target:pick.target,kind:pick.kind,text:'',created:now,updated:now};if(pick.sourceId){round.sourceId=pick.sourceId;round.sourceTags=pick.tags;}r.rounds.unshift(round);r.current=round.id;save();return round;}
+  deskRenderWriter=function(){
+    var h=document.getElementById('deskWriter');h.innerHTML='';h.dataset.keyboardWriter='false';h.classList.add('spitball-page');h.setAttribute('aria-label','Spitball');
+    var pool=simpleRiffPool();if(!pool.length){h.appendChild(el('h1','desk-title','Spitball'));h.appendChild(el('p','desk-empty','Add a topic or mark an entry as a premise to start spitballing.'));studioButton(h,'+ New topic',function(){var raw=prompt('New topic');if(raw!==null&&addVolumeTopic(raw))deskRenderWriter();});return;}
+    var r=rangeRound();if(!r||!pool.some(function(t){return simpleRiffSame(t,r);}))r=simpleRiffNext();
+    var promptHead=el('div','spitball-prompt-head');promptHead.appendChild(el('span','spitball-kicker','Spitball'));var shuffle=studioButton(promptHead,'Shuffle',function(){simpleRiffNext();deskRenderWriter();});shuffle.classList.add('spitball-shuffle');shuffle.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4"/></svg>');h.appendChild(promptHead);
+    var target=el('h1','spitball-topic',r.target);if(r.sourceId)target.classList.add('spitball-premise');h.appendChild(target);
+    var count=el('div','spitball-count');function updateCount(){var n=deskWordCount(r.text||'');count.textContent=n+(n===1?' word':' words');}
+    var pad=studioField(h,'Working page',r.text||'',function(v){var before=deskWordCount(r.text);r.text=v;r.updated=Date.now();deskTrackWords(Math.max(0,deskWordCount(v)-before));updateCount();save();},true);pad.classList.add('range-pad');pad.placeholder='What about it?';pad.parentElement.classList.add('spitball-editor');h.appendChild(count);updateCount();
+    var keep=studioButton(h,'Keep in notebook',function(){var t=pad.value.slice(pad.selectionStart,pad.selectionEnd).trim()||pad.value.trim();if(!t)return;if((r.kept||[]).includes(t)){toast('Already kept.');return;}state.truths.unshift({id:uid(),text:t,tags:r.sourceId?(r.sourceTags||[]).slice():[r.target],created:Date.now()});(r.kept||(r.kept=[])).push(t);save();toast('Saved to notebook.');});keep.classList.add('primary','spitball-keep');var actions=el('div','spitball-actions');keep.before(actions);actions.append(shuffle,keep);
+  };
   // Compact More; old tools remain in the source and their records are retained.
   var drawer=document.querySelector('#drawerOverlay .drawer-list');
   Array.from(drawer.children).forEach(function(x){x.hidden=true;});
@@ -10456,30 +10503,49 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var devOverlay=document.getElementById('workbenchOverlay'),devPad=document.getElementById('wbPad'),devBit=document.getElementById('wbBit'),devDetails=document.getElementById('deskEntryDetails'),devLines=document.getElementById('deskBenchLines');
   var oldOriginal=document.getElementById('deskOriginal'),devOriginal=el('div','desk-original');devOriginal.id='deskOriginal';oldOriginal.replaceWith(devOriginal);
   var devOriginalTools=el('div','dev-tools');devOriginalTools.id='devOriginalTools';devOriginal.before(devOriginalTools);
-  studioButton(devOriginalTools,'Edit original',function(){devOriginal.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devOriginal.hidden=true;devBit.hidden=false;deskBenchGrow(devBit);devBit.focus();});
-  var devMarkOriginal=studioButton(devOriginalTools,'Mark punchline',function(){devToggleMark(devOriginal,false,devMarkOriginal);});
-  var devNotesTools=el('div','dev-tools');devNotesTools.id='devNotesTools';devPad.before(devNotesTools);
+  var devEditOriginal=studioButton(devOriginalTools,'Edit original',function(){devOriginal.hidden=true;devBit.hidden=false;deskBenchGrow(devBit);devBit.focus();});
   var devNotesPreview=el('div','desk-original');devNotesPreview.id='devNotesPreview';devNotesPreview.hidden=true;devPad.after(devNotesPreview);
-  var devMarkNotes=studioButton(devNotesTools,'Mark punchlines',function(){var e=benchFind();if(!e)return;saveWorkbench();if(!devNotesPreview.hidden){devNotesPreview.hidden=true;devPad.hidden=false;devMarkNotes.textContent='Mark punchlines';devNotesPreview.classList.remove('marking');return;}paintPunchlines(devNotesPreview,devPad.value,e.workshopPunchlines||[]);devNotesPreview.hidden=false;devPad.hidden=true;devToggleMark(devNotesPreview,true,devMarkNotes);});
-  function devToggleMark(node,notes,button){var on=!node.classList.contains('marking');node.classList.toggle('marking',on);button.textContent=on?'Done marking':(notes?'Mark punchlines':'Mark punchline');if(on)toast('Tap a line or select text to mark a punchline. Tap a mark to remove it.');}
+  var devHighlightOn=false,devHighlighter=el('button','notes-close dev-highlighter');devHighlighter.id='devHighlighter';devHighlighter.type='button';devHighlighter.title='Highlight punchlines';devHighlighter.setAttribute('aria-label','Highlight punchlines');devHighlighter.setAttribute('aria-pressed','false');
+  devHighlighter.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 3 7 7-9 9-7-7zM5 12l-2 7 7-2M2 22h10M11 6l7 7"/></svg>';
+  var devHighlightLabel=el('span',null,'Highlight punchlines');devHighlighter.appendChild(devHighlightLabel);devOriginalTools.prepend(devHighlighter);
+  function devSetHighlight(on){
+    var e=benchFind();if(on&&!e)return;
+    if(on){saveWorkbench();if(document.activeElement)document.activeElement.blur();deskBenchShowEntry();devPaintWords(devNotesPreview,devPad.value,e.workshopPunchlines||[]);devNotesPreview.style.minHeight=devPad.getBoundingClientRect().height+'px';devPad.hidden=true;devNotesPreview.hidden=false;}
+    else{devNotesPreview.hidden=true;devPad.hidden=false;}
+    devHighlightOn=on;devHighlighter.setAttribute('aria-pressed',String(on));devHighlighter.title=on?'Done highlighting':'Highlight punchlines';devHighlightLabel.textContent=devHighlighter.title;devHighlighter.setAttribute('aria-label',devHighlighter.title);revisionReset();
+    devOriginal.classList.toggle('marking',on);devNotesPreview.classList.toggle('marking',on);devEditOriginal.disabled=on;
+    [devOriginal,devNotesPreview].forEach(function(node){node.querySelectorAll('.dev-word').forEach(function(w){w.tabIndex=on?0:-1;});});
+    if(on)toast('Tap words in either section to highlight or clear.');
+  }
+  devHighlighter.onclick=function(){devSetHighlight(!devHighlightOn);};
+  function devPaintWords(node,text,ranges){
+    node.replaceChildren();var cursor=0;
+    for(var match of text.matchAll(/\S+/g)){
+      var a=match.index,b=a+match[0].length,w=el('span','dev-word');
+      w.dataset.start=a;w.dataset.end=b;w.setAttribute('role','button');w.tabIndex=devHighlightOn?0:-1;
+      var marks=punchlinesInSlice(ranges,a,b);paintPunchlines(w,match[0],marks);w.setAttribute('aria-pressed',String(marks.length>0));
+      node.append(document.createTextNode(text.slice(cursor,a)),w);cursor=b;
+    }
+    node.appendChild(document.createTextNode(text.slice(cursor)));
+  }
   function devMark(node,notes,event){
-    if(!node.classList.contains('marking'))return;var e=benchFind();if(!e)return;
-    var t=notes?devPad.value:e.text,key=notes?'workshopPunchlines':'punchlines',ranges=e[key]||[],sel=window.getSelection(),a=-1,b=-1;
-    function offset(n,o){var r=document.createRange();r.selectNodeContents(node);r.setEnd(n,o);return r.toString().length;}
-    if(sel&&sel.rangeCount&&!sel.isCollapsed&&node.contains(sel.anchorNode)&&node.contains(sel.focusNode)){a=offset(sel.anchorNode,sel.anchorOffset);b=offset(sel.focusNode,sel.focusOffset);if(a>b){var tmp=a;a=b;b=tmp;}}
-    else if(event.target.closest('mark')){var m=event.target.closest('mark');a=offset(m,0);b=a+m.textContent.length;}
-    else {var r=document.caretRangeFromPoint&&document.caretRangeFromPoint(event.clientX,event.clientY);if(!r||!node.contains(r.startContainer))return;var pos=offset(r.startContainer,r.startOffset);a=t.lastIndexOf('\n',Math.max(0,pos-1))+1;b=t.indexOf('\n',pos);if(b<0)b=t.length;}
-    if(a<0||b<=a)return;var hit=ranges.some(function(x){return x.start<=a&&x.end>=b;});e[key]=hit?ranges.flatMap(function(x){if(x.end<=a||x.start>=b)return [x];var out=[];if(x.start<a)out.push({start:x.start,end:a});if(x.end>b)out.push({start:b,end:x.end});return out;}):mergePunchlines(ranges.concat({start:a,end:b}));save();if(sel)sel.removeAllRanges();paintPunchlines(node,t,e[key]);
+    if(!devHighlightOn)return;var e=benchFind();if(!e)return;var word=event.target.closest('.dev-word');if(!word||!node.contains(word))return;
+    var sel=window.getSelection();if(sel&&!sel.isCollapsed)return;
+    var t=notes?devPad.value:e.text,key=notes?'workshopPunchlines':'punchlines',a=Number(word.dataset.start),b=Number(word.dataset.end);
+    e[key]=deskTogglePunchline({text:t,punchlines:e[key]||[]},a,b);save();renderWbMeta();
+    var marks=punchlinesInSlice(e[key],a,b);paintPunchlines(word,t.slice(a,b),marks);word.setAttribute('aria-pressed',String(marks.length>0));
   }
   devOriginal.onclick=function(ev){devMark(devOriginal,false,ev);};devNotesPreview.onclick=function(ev){devMark(devNotesPreview,true,ev);};
+  [devOriginal,devNotesPreview].forEach(function(node){node.addEventListener('keydown',function(ev){if(ev.target.classList.contains('dev-word')&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();devMark(node,node===devNotesPreview,ev);}});});
+  devOriginal.setAttribute('aria-label','Captured thought. Turn on the highlighter to mark words.');
   var devMaterial=document.getElementById('deskWorkbenchMaterial');devDetails.insertBefore(devMaterial,devDetails.children[1]);
   devDetails.after(devLines);devLines.querySelector('summary').textContent='Alternate lines';
   Array.from(devOverlay.querySelectorAll('.wb-label')).forEach(function(n){if(n.textContent.trim().toLowerCase()==='tags')n.hidden=true;});
   document.getElementById('wbBitLabel').textContent='Original';devPad.placeholder='Develop the bit…';
   document.getElementById('wbShare').innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8"/></svg>';document.getElementById('wbShare').setAttribute('aria-label','Share');
-  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleToggleTruth(e,false);if(v)e.materialType=v;else delete e.materialType;save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleType(e)==='premise')h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
+  deskRenderWorkbenchTags=function(){var e=benchFind(),h=document.getElementById('deskWorkbenchTags');if(!e)return;h.innerHTML='';devMaterial.innerHTML='';devMaterial.appendChild(el('div','wb-label','Material'));devMaterial.appendChild(deskMaterialRow(simpleType(e),function(v){simpleSetType(e,v);save();deskRenderWorkbenchTags();}));h.appendChild(simpleCheck('Shortlist ★',!!e.flag,function(v){e.flag=v;save();}));h.appendChild(simpleCheck('Tested',!!e.tested,function(v){e.tested=v;save();}));if(simpleHasType(e,'premise'))h.appendChild(simpleCheck('Truth',simpleTruth(e),function(v){simpleToggleTruth(e,v);save();}));};
   renderWbTags=function(){var e=benchFind(),h=document.getElementById('wbTags');if(!e)return;h.innerHTML='';var chips=el('div','dev-topics');h.appendChild(chips);(e.tags||[]).forEach(function(t){studioButton(chips,t+' ×',function(){e.tags=e.tags.filter(function(x){return x!==t;});save();renderWbTags();});});var input=el('input','wb-angle-input');input.placeholder='Add topic…';input.setAttribute('list','developTopicOptions');var dl=el('datalist');dl.id='developTopicOptions';simpleTopics().filter(function(t){return !(e.tags||[]).includes(t);}).forEach(function(t){var o=el('option');o.value=t;dl.appendChild(o);});h.append(input,dl);function add(){var t=topicKey(input.value);if(!t)return;e.tags=deskNormalizeTopics((e.tags||[]).concat(t));save();renderWbTags();}input.onkeydown=function(ev){if(ev.key==='Enter'){ev.preventDefault();add();}};studioButton(h,'Add',add);};
-  var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devNotesPreview.hidden=true;devPad.hidden=false;devOriginal.classList.remove('marking');devNotesPreview.classList.remove('marking');devMarkOriginal.textContent='Mark punchline';devMarkNotes.textContent='Mark punchlines';deskRenderWorkbenchTags();renderWbTags();};
+  var devOpen=openWorkbench;openWorkbench=function(id,k){devOpen(id,k);document.getElementById('wbTitle').textContent='Develop';devDetails.open=false;devSetHighlight(false);revisionReset();deskRenderWorkbenchTags();renderWbTags();};
   var devStyle=document.createElement('style');devStyle.textContent=`
     .develop-swipe .swipe-kill{left:0!important;right:auto!important}.develop-swipe .swipe-promote{right:0!important;left:auto!important}
     #workbenchOverlay .desk-original{background-image:none!important;user-select:text;-webkit-user-select:text;border-radius:3px!important}
@@ -10574,17 +10640,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // Custom editorial icons, shared across all colorways with transparent cutouts.
   var navIcons={
     home:'<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M5 35 9 23 28 5 40 17 21 35 5 41Z M10 33 12 26 19 33 10 37Z M30 3 34 0 46 12 42 15Z M7 45 35 42 41 44 8 48Z M15 23 28 10 30 12 17 25Z"/></svg>',
-    write:'<svg viewBox="0 0 64 48" aria-hidden="true"><g transform="rotate(-10 25 25)"><rect x="4" y="10" width="41" height="28" rx="0.7" fill="var(--page)" stroke="currentColor" stroke-width="2.8"/><path d="M10 20H39M10 27H39" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square"/></g><path d="M46 30L61 41" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="square"/><ellipse cx="46" cy="30" rx="4.3" ry="3.4" fill="currentColor" transform="rotate(28 46 30)"/><path d="M45 30C38 27 40 21 43 18C43 22 45 21 46 15C52 21 55 27 49 31Z" fill="currentColor"/><path d="M46 28C43 26 44 23 47 21C47 24 50 25 48 28Z" fill="var(--page)"/></svg>',
+    write:'<svg viewBox="0 0 64 60" aria-hidden="true"><path d="M7 4H53Q60 4 60 12V35Q60 42 53 42H26L10 54 13 42H7Q2 42 2 35V12Q2 4 7 4Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M13 17Q19 8 25 17T37 17T49 17M13 29Q19 21 25 29T37 29" stroke="var(--page)" stroke-width="3.5" stroke-linecap="round" fill="none"/></svg>',
     pool:'<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-9 24 24)"><rect x="7" y="3" width="35" height="43" rx="3" fill="currentColor"/><path d="M12 5V43" stroke="var(--nav-paper)" stroke-width="2.5"/><rect x="18" y="11" width="19" height="12" rx="1" fill="var(--nav-paper)"/><path d="M21 15h13m-12 4h10" stroke="currentColor" stroke-width="1.5"/><path d="M17 6l4 2-3 2m8-4 3 2-1 2m9-4 3 3-2 2M17 26l4 3-2 3m7-7 4 2-1 4m8-7 3 4-3 3M16 35l4 2-1 4m7-6 4 2-2 4m8-7 4 2-2 5" fill="none" stroke="var(--nav-paper)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg>'
   };
-  [['home','Write a thought'],['write','Riff'],['pool','Notebook']].forEach(function(pair){var b=document.querySelector('.desk-nav [data-desk="'+pair[0]+'"]');if(!b)return;b.innerHTML=navIcons[pair[0]];b.setAttribute('aria-label',pair[1]);b.title=pair[1];});
+  [['home','Capture'],['write','Spitball'],['pool','Notebook']].forEach(function(pair){var b=document.querySelector('.desk-nav [data-desk="'+pair[0]+'"]');if(!b)return;b.innerHTML=navIcons[pair[0]];var label=el('span','nav-label',pair[1]);label.setAttribute('aria-hidden','true');b.appendChild(label);b.setAttribute('aria-label',pair[1]);b.title=pair[1];});
   var finalNavStyle=document.createElement('style');finalNavStyle.textContent=`
     :root .desk-header{padding-top:calc(12px + env(safe-area-inset-top))!important}
     :root .desk-nav{position:static!important;overflow:visible}
     :root .desk-nav button{display:grid;place-items:center;min-height:58px;padding:9px!important;--nav-paper:var(--page)}
     :root .desk-nav button.active{--nav-paper:var(--accent)}
     :root .desk-nav button svg{display:block;width:36px;height:36px;overflow:visible}
-    :root .desk-nav button[data-desk="write"] svg{width:48px;height:36px}
+    :root .desk-nav button[data-desk="write"] svg{width:39px;height:36px}
+    :root .desk-nav .nav-label{display:none}
+    @media(min-width:768px){:root .desk-nav button{min-height:78px;align-content:center;gap:5px}:root .desk-nav .nav-label{display:block;font:700 12px/1.2 BitsBlock,sans-serif;letter-spacing:.045em;text-transform:uppercase}}
     :root #list .notebook-preview,:root .search-hit .notebook-preview{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;max-height:none!important;height:auto!important;overflow:hidden!important;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;line-height:1.42!important;padding-bottom:1px;mask-image:none!important;-webkit-mask-image:none!important;cursor:pointer}
     :root #list .notebook-preview.preview-expanded,:root .search-hit .notebook-preview.preview-expanded{display:block!important;-webkit-line-clamp:unset;line-clamp:unset;overflow:visible!important}
     :root #list .notebook-preview:focus:not(:focus-visible){outline:none!important}
@@ -10592,7 +10660,98 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     :root .desk-unified-card > .star-btn{float:none!important;position:absolute;top:12px;right:8px;margin:0!important}
     :root .desk-unified-card > .notebook-preview{margin-right:48px!important}
     :root .desk-unified-card .desk-entry-meta-row{clear:both}
-    @media(min-width:960px){:root .desk-nav button{min-height:62px}:root .desk-nav button svg{width:38px;height:38px}}
+    @media(min-width:960px){:root .desk-nav button{min-height:82px}:root .desk-nav button svg{width:38px;height:38px}}
+
+    /* Wide capture: writing surface remains primary; controls form a compact right rail. */
+    @media(min-width:960px){
+      :root body.capture-view:not(.capture-typing) .desk-capture{grid-template-rows:auto minmax(16px,1fr) auto auto auto auto auto}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags{grid-row:1;min-width:0}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-label{margin-bottom:12px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row{gap:8px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row .desk-tag{border:1px solid var(--rule)!important;background:transparent!important;min-height:46px;border-radius:2px!important;margin:0!important}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-material-row .desk-tag.selected{border-color:var(--accent)!important;background:var(--accent)!important;color:var(--ink)!important}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-capture-extra{margin-top:16px;border-block:1px solid var(--rule);padding:7px 0}
+      :root body.capture-view:not(.capture-typing) #deskCaptureTags .desk-capture-extra summary{padding:8px 0;font-size:14px}
+      :root body.capture-view:not(.capture-typing) #deskWordRollup{grid-row:3;border-top:1px solid var(--rule);padding-top:12px;text-align:left;font-size:13px!important}
+      :root body.capture-view:not(.capture-typing) #bitsWeekOpen{grid-row:4;justify-self:start;align-self:center;padding:4px 0!important;font-size:13px!important}
+      :root body.capture-view:not(.capture-typing) #addBtn{grid-row:5;align-self:end;min-height:48px}
+      :root body.capture-view:not(.capture-typing) #deskCaptureStatus{grid-row:6;margin:0!important;align-self:center}
+    }
+
+    :root #deskWriter.spitball-page{padding-bottom:12px;border-bottom:0!important}
+    :root #deskWriter .spitball-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+    :root #deskWriter .spitball-kicker{font:700 12px/1.25 BitsBlock,sans-serif;text-transform:uppercase;letter-spacing:.08em}
+    :root #deskWriter .spitball-shuffle{display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:44px;margin:0!important;padding:7px 0 7px 12px!important;background:transparent!important;border:0!important;font-size:12px!important}
+    :root #deskWriter .spitball-topic{background:var(--ink);color:var(--page);font:700 clamp(26px,4vw,38px)/1.12 BitsBlock,sans-serif;letter-spacing:.015em;text-transform:uppercase;padding:16px 18px;margin:0 0 14px;overflow-wrap:anywhere}
+    :root #deskWriter .spitball-editor{margin:0!important}
+    :root #deskWriter .spitball-editor>span{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}
+    :root #deskWriter .spitball-editor .range-pad{display:block;width:100%;height:clamp(220px,36vh,360px);min-height:0!important;padding:16px;resize:vertical}
+    :root #deskWriter .spitball-count{text-align:right;font:12px/1.3 var(--mono);color:var(--muted);margin:8px 2px 14px}
+    :root #deskWriter .spitball-keep{width:100%;min-height:46px;margin:0!important}
+    :root body:has(#deskWriter.spitball-page:not([hidden])) .identity-more-footer{border-top:0;margin-top:0}
+    @media(min-width:768px){:root #deskWriter .spitball-editor .range-pad{height:clamp(300px,47vh,500px)}}
+    :root #workbenchOverlay .dev-word{cursor:pointer}
+    :root #workbenchOverlay .dev-word:focus-visible{outline:2px solid var(--accent)}
+    :root #workbenchOverlay .notes-head-actions{gap:6px}
+    :root #workbenchOverlay #devHighlighter{width:40px;min-width:40px!important;min-height:40px;padding:0!important;display:inline-grid;place-items:center;background:transparent!important;border:1px solid var(--rule)!important;color:var(--ink)!important;border-radius:50%!important}
+    :root #workbenchOverlay #devHighlighter[aria-pressed="true"]{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--onaccent)!important}
+    :root #workbenchOverlay .dev-word{cursor:inherit}
+    :root #workbenchOverlay .marking .dev-word{cursor:pointer}
+    :root #workbenchOverlay #devNotesPreview.marking{white-space:pre-wrap}
+
+    :root #deskWriter.spitball-page:not([hidden]):has(.spitball-actions){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+    :root #deskWriter .spitball-prompt-head,:root #deskWriter .spitball-actions{display:contents}
+    :root #deskWriter .spitball-kicker{grid-row:1;grid-column:1;align-self:center}
+    :root #deskWriter .spitball-topic{grid-row:2;grid-column:1/-1}
+    :root #deskWriter .spitball-editor{grid-row:3;grid-column:1/-1}
+    :root #deskWriter .spitball-count{grid-row:4;grid-column:1/-1}
+    :root #deskWriter .spitball-shuffle{grid-row:1;grid-column:2;margin-bottom:8px!important}
+    :root #deskWriter .spitball-keep{grid-row:5;grid-column:1/-1}
+    @media(max-width:767px){
+      :root #deskWriter.spitball-page:not([hidden]):has(.spitball-actions){grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:8px}
+      :root #deskWriter .spitball-kicker{grid-column:1/-1;margin:0 0 10px}
+      :root #deskWriter .spitball-shuffle{grid-row:5;grid-column:1;min-height:46px;padding:8px!important;margin:0!important;border:1px solid var(--rule)!important;justify-self:stretch}
+      :root #deskWriter .spitball-keep{grid-row:5;grid-column:2;font-size:12px!important;padding-inline:6px!important}
+    }
+
+    :root #workbenchOverlay #devHighlighter{width:auto;min-width:0!important;min-height:40px;padding:5px 6px!important;display:inline-flex;align-items:center;gap:5px;border:0!important;border-radius:2px!important;font:600 12px/1.2 BitsBlock,sans-serif!important;text-transform:none;white-space:normal;text-align:left}
+    :root #workbenchOverlay #devHighlighter svg{flex-shrink:0;width:17px;height:17px}
+    :root #workbenchOverlay #devHighlighter[aria-pressed="true"]{padding:5px 8px!important}
+    :root #workbenchOverlay #devOriginalTools{justify-content:space-between;align-items:center;flex-wrap:wrap}
+    :root #workbenchOverlay #devActions .revision-action{flex:1 1 45%;min-width:0}
+    :root #workbenchOverlay #devActions .revision-action:disabled{opacity:.4;cursor:default}
+    :root #workbenchOverlay #devActions .revision-action:not(:disabled){background:var(--accent)!important;color:var(--onaccent)!important;border-color:var(--accent)!important}
+    :root #deskWriter .spitball-topic{text-align:center}
+    :root #deskWriter .spitball-premise{font:500 clamp(19px,3vw,25px)/1.35 var(--serif);text-transform:none;white-space:pre-wrap;text-align:left;max-height:35vh;overflow:auto}
+    @media(max-width:767px){
+      :root .desk-nav button.active .nav-label{display:block;font:700 10px/1.2 BitsBlock,sans-serif;letter-spacing:.045em;text-transform:uppercase}
+      :root .desk-nav button{min-height:66px;align-content:center;gap:3px}
+      :root .desk-nav button.active svg{width:30px;height:30px}
+      :root #deskWriter .spitball-kicker{display:none}
+    }
+
+    :root .compact-entry-details{padding:10px 0 12px;margin:10px 0 0}
+    :root .compact-entry-details .desk-material-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+    :root .compact-entry-details .desk-material-row .desk-tag{min-height:36px;padding:6px 4px!important;margin:0!important;font-size:12px!important}
+    :root .compact-entry-meta{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;padding:10px 0}
+    :root .compact-entry-topics{display:flex;align-items:center;gap:7px;flex:1 1 140px;min-width:0}
+    :root .compact-entry-topics.editing{flex-basis:100%;align-items:flex-start}
+    :root .compact-entry-topics .desk-entry-detail-label{padding:0;font-size:10px}
+    :root .compact-topic-chips{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+    :root .compact-topic-chips button{min-height:32px;padding:4px 7px!important;margin:0!important;font:500 12px/1.25 var(--mono)!important;letter-spacing:0!important;text-transform:none!important;border:1px solid var(--rule)!important;border-radius:3px!important;background:transparent!important;color:var(--ink)!important}
+    :root .compact-topic-chips .compact-topic-add{border:0!important}
+    :root .compact-entry-flags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    :root .compact-entry-flags .simple-check{padding:0;margin:0;min-height:32px;font-size:12px}
+    :root .compact-entry-actions{display:grid;grid-template-columns:auto minmax(0,1fr) 40px;gap:8px;align-items:center;border-top:1px solid var(--rule);padding-top:8px}
+    :root .compact-entry-actions .desk-btn{min-height:40px;margin:0!important;padding:5px 6px!important;border:0!important;background:transparent!important;font-size:12px!important;box-shadow:none!important}
+    :root .compact-entry-actions select{width:100%;min-width:0;min-height:40px;margin:0!important;padding:5px 4px!important;font:500 12px var(--mono)!important;background:transparent!important;border:0!important}
+    :root .compact-entry-actions .compact-share{display:grid;place-items:center}
+
+    :root .desk-unified-card .punchline-mark,:root .search-hit .punchline-mark,:root #workbenchOverlay .desk-original:not(.marking) .punchline-mark{background:transparent!important;color:inherit!important}
+    :root .entry-share-options{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+    :root .entry-share-options label{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+    :root .entry-share-options label[hidden]{display:none!important}
+    :root .entry-share-overlay.screenshot .entry-share-options{display:none!important}
   `;document.head.appendChild(finalNavStyle);
 
   volumeRestoreDraft();
