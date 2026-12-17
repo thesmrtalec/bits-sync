@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Package the web app
+      - name: Package the web app with offline dependencies and haptics
         shell: bash
         run: |
           set -eu
@@ -35,7 +35,11 @@ jobs:
             "dependencies": {
               "@capacitor/cli": "8.7.1",
               "@capacitor/core": "8.7.1",
-              "@capacitor/ios": "8.7.1"
+              "@capacitor/ios": "8.7.1",
+              "@capacitor/haptics": "8.0.2",
+              "@supabase/supabase-js": "2.120.1",
+              "jspdf": "2.5.1",
+              "esbuild": "0.25.12"
             }
           }
           JSON
@@ -43,7 +47,28 @@ jobs:
           {"appId":"com.thesmrtalec.justthebits","appName":"Just the Bits","webDir":"www"}
           JSON
           npm install --no-audit --no-fund
+          cat > native-vendor.js <<'JS'
+          import { createClient } from '@supabase/supabase-js';
+          import { jsPDF } from 'jspdf';
+          import { Haptics, ImpactStyle } from '@capacitor/haptics';
+          window.supabase = { createClient };
+          window.jspdf = { jsPDF };
+          window.bitsHaptic = () => Haptics.impact({style: ImpactStyle.Light});
+          JS
+          ./node_modules/.bin/esbuild native-vendor.js --bundle --platform=browser --format=iife --target=safari16 --outfile=www/native-vendor.js
+          python3 - <<'PY'
+          import pathlib, re
+          p=pathlib.Path("www/index.html")
+          html=p.read_text()
+          html,count=re.subn(r'<script src="https://cdn\.jsdelivr\.net/npm/@supabase/supabase-js@2"></script>\s*<script src="https://cdn\.jsdelivr\.net/npm/jspdf@2\.5\.1/dist/jspdf\.umd\.min\.js"></script>', '<script src="native-vendor.js"></script>', html)
+          if count!=1: raise SystemExit("Expected original CDN script tags not found")
+          # The HTML embeds app fonts; do not block native cold launch on web font CSS.
+          html=re.sub(r'<link\b[^>]*https://fonts\.(?:googleapis|gstatic)\.com[^>]*>','',html)
+          p.write_text(html)
+          if not pathlib.Path("www/native-vendor.js").stat().st_size: raise SystemExit("Missing native bundle")
+          PY
           ./node_modules/.bin/cap add ios --packagemanager SPM
+          ./node_modules/.bin/cap sync ios
       - name: Compile without signing
         shell: bash
         run: |
