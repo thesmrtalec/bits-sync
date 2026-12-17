@@ -2932,6 +2932,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   // ===========================================================================
   var SYNC_READY = SUPABASE_URL.indexOf("PASTE_") === -1 && SUPABASE_ANON_KEY.indexOf("PASTE_") === -1;
   var sb = null, sbUser = null, syncChan = null, pushTimer = null;
+  var syncBase = null, syncKnown = false, syncDirty = false, syncBusy = false;
+  var syncEpoch = 0, syncRevision = 0, syncConflict = null, syncRetry = null;
+  var syncMigration = false; 
+  var blankNotebook = JSON.stringify({poolMigrated:true,bits:[],truths:[],sets:[],buried:[],notes:[],theme:"ember",updatedAt:0});
+  function accountKey(id) { return KEY+"-account-"+id; }
+  function validNotebook(d) { return !!d && typeof d==="object" && Array.isArray(d.bits) &&
+    ["truths","sets","buried","notes","closedVolumes","thoughtLists","writeSessions","themes","stories","maps","tradecraft","mics","riffs","planned","forms"].every(function(k){return d[k]==null||Array.isArray(d[k]);}); }
+  function readStored(k) { var raw=localStorage.getItem(k); return raw===null?null:JSON.parse(raw); }
+  function persistAccount(data,base,known,dirty) {
+    localStorage.setItem(accountKey(sbUser.id),JSON.stringify({data:data,base:base,known:known,dirty:dirty}));
+  }
+  function recoveryKey() { return accountKey(sbUser.id)+"-recovery"; }
+  function preserveRecovery(local,remote,reason) {
+    var copies=readStored(recoveryKey())||[];
+    var record={date:new Date().toISOString(),reason:reason,local:local,cloud:remote,drafts:backupDrafts()};
+    // Avoid repeatedly storing the same conflict.
+    var previous=copies[0];
+    if(previous&&JSON.stringify(previous.local)===JSON.stringify(local)&&JSON.stringify(previous.cloud)===JSON.stringify(remote))return;
+    copies.unshift(record);
+    localStorage.setItem(recoveryKey(),JSON.stringify(copies.slice(0,3)));
+  }
   var DAY = 86400000;
   var STALE_DAYS = 14;
 
@@ -2953,7 +2974,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.23";
+  var APP_VERSION = "v2.8.24";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -3150,11 +3171,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var demoLive = false, demoBackup = null;
   function save() {
     if (demoLive) return;   // demo runs entirely in memory; nothing is persisted
-    state.updatedAt = Date.now();
+    var previousTimestamp=state.updatedAt;
+    state.updatedAt = Math.max(Date.now(),(state.updatedAt||0)+1);
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
+      if(sbUser) { persistAccount(state,syncBase,syncKnown,true); syncDirty=true; syncRevision++; }
+      else localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) {
-      alert("Save failed — storage may be full or blocked.");
+      state.updatedAt=previousTimestamp;
+      alert("Save failed — your writing is still on screen. Export a backup before closing.");
       return false;
     }
     schedulePush();
@@ -3583,14 +3607,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     document.getElementById("freewriteLogOverlay").classList.add("open");
   };
   function render() {
-    // apply any sync update that arrived while an edit was open
-    if (pendingRemote && tagEditing == null && workbenchId == null && deskView !== "write") {
-      var pr = pendingRemote; pendingRemote = null;
-      if ((pr.updatedAt || 0) > (state.updatedAt || 0)) {
-        hydrate(pr);
-        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-      }
-    }
     applyTheme();
     renderFreewriteBanner();
     // strip
@@ -3931,8 +3947,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       draft.value = "";
       pendingForms = []; renderCapForms();
       resetCapOrigin();
-      save(); render();
-      return;
+      if(save()===false){state.truths.shift();draft.value=text;pendingForms=forms;deskCaptureMaterial=material;deskCaptureTopics=topics;return false;} render();
+      return true;
     }
     var b0 = {
       id: uid(),
@@ -3949,7 +3965,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     pendingForms = []; renderCapForms();
     resetCapOrigin();
     draft.placeholder = PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)];
-    save(); render();
+    if(save()===false){state.bits.shift();draft.value=text;pendingForms=forms;deskCaptureMaterial=material;deskCaptureTopics=topics;return false;} render();return true;
   }
   Array.prototype.forEach.call(document.querySelectorAll("#capOriginPick .origin-chip"), function (chip) {
     chip.onclick = function () {
@@ -4101,13 +4117,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
   };
 
+  function backupDrafts(){
+    var result={};
+    ["","-forms","-material","-list","-subject","-subject-forms"].forEach(function(suffix){
+      try{var value=localStorage.getItem(deskDraftKey()+suffix);if(value!==null)result[suffix]=value;}catch(e){}
+    });
+    if(draft)result[""]=draft.value;
+    return result;
+  }
   function downloadBackup() {
-    var blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    var snapshot=JSON.parse(JSON.stringify(state));snapshot._bitsBackupDrafts=backupDrafts();
+    var blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "bits-backup-" + new Date().toISOString().slice(0, 10) + ".json";
-    a.click();
-    URL.revokeObjectURL(a.href);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},30000);
   }
   document.getElementById("exportBtn").onclick = downloadBackup;
 
@@ -4173,11 +4198,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     reader.onload = function () {
       try {
         var data = JSON.parse(reader.result);
-        if (!data.bits) throw new Error("bad file");
-        if (!confirm("Replace this device’s notebook with the backup? Anything on this device that isn’t in the backup will be overwritten.")) return;
-        hydrate(data);
-        save();
-        render();
+        if(Array.isArray(data)){
+          var options=[];
+          data.forEach(function(copy){if(validNotebook(copy.local))options.push({label:"Device · "+copy.reason+" · "+(copy.date||""),data:copy.local,drafts:copy.drafts});if(validNotebook(copy.cloud))options.push({label:"Cloud · "+copy.reason+" · "+(copy.date||""),data:copy.cloud});});
+          if(!options.length)throw new Error("bad recovery file");
+          var choice=prompt("Which recovery copy? Enter its number:\n"+options.map(function(x,i){return (i+1)+". "+x.label;}).join("\n"));
+          if(choice===null)return;
+          var selected=options[Number(choice)-1];if(!selected)throw new Error("invalid selection");
+          data=selected.data;if(selected.drafts)data._bitsBackupDrafts=selected.drafts;
+        }
+        if (!validNotebook(data)) throw new Error("bad file");
+        var restoredDrafts=data._bitsBackupDrafts;delete data._bitsBackupDrafts;
+        if (!confirm("Restore this backup as your active notebook? A recovery copy of your current notebook will be kept on this device.")) return;
+        var prior=JSON.parse(JSON.stringify(state));
+        if(sbUser) preserveRecovery(prior,null,"Before backup restore");
+        else localStorage.setItem(KEY+"-before-restore",JSON.stringify(prior));
+        try {
+          hydrate(data);
+          if(save()===false)throw new Error("save failed");
+          if(restoredDrafts&&typeof restoredDrafts==="object"){
+            try{["","-forms","-material","-list","-subject","-subject-forms"].forEach(function(k){if(typeof restoredDrafts[k]==="string")localStorage.setItem(deskDraftKey()+k,restoredDrafts[k]);});volumeRestoreDraft();}
+            catch(e){alert("Notebook restored, but some drafts could not be restored. Keep your backup file.");}
+          }
+          render();
+        } catch(error) { hydrate(prior); render(); throw error; }
       } catch (err) {
         alert("Couldn't read that file. It needs to be a backup exported from this notebook.");
       }
@@ -4188,67 +4232,163 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
   // ——— cloud sync (Supabase) ———
   function setSyncStatus(s) {
-    var el2 = document.getElementById("syncStatus");
-    if (!el2) return;
-    if (s === "synced") el2.textContent = "☁ synced";
-    else if (s === "saving") el2.textContent = "☁ saving…";
-    else if (s === "offline") el2.textContent = "☁ offline (saved on device)";
-    else if (s === "error") el2.textContent = "☁ sync error";
-    else el2.textContent = "";
+    var e=document.getElementById("syncStatus");
+    var labels={synced:"☁ Up to date",saving:"☁ Syncing…",offline:"☁ Offline · saved on device",error:"☁ Not synced · retry in Settings",conflict:"☁ Two notebook versions · review in Settings",loading:"☁ Checking cloud…",local:"☁ Saved on device · waiting to sync"};
+    if(e)e.textContent=labels[s]||"";
+    if(typeof syncNotice!=="undefined"&&syncNotice){
+      syncNotice.textContent=s==="conflict"?"Both versions are preserved. Choose which notebook to use, or export recovery copies first.":"";
+      conflictLocal.hidden=conflictCloud.hidden=s!=="conflict";
+    }
+  }
+  function syncSafe() {
+    return !demoLive&&!deskTrial&&tagEditing==null&&workbenchId==null&&deskView!=="write"&&
+      !(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
   }
   function schedulePush() {
-    if (!sb || !sbUser || demoLive || deskTrial) return;
-    setSyncStatus("saving");
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(doPush, 800);
+    if(!sb||!sbUser||demoLive||deskTrial)return;
+    if(syncConflict){setSyncStatus("conflict");return;}
+    setSyncStatus("local");
+    clearTimeout(pushTimer);pushTimer=setTimeout(doPush,800);
   }
-  function doPush() {
-    if (!sb || !sbUser || demoLive || deskTrial) return;
-    sb.from("notebooks").upsert({
-      owner: sbUser.id,
-      data: state,
-      updated_at: new Date(state.updatedAt || Date.now()).toISOString()
-    }, { onConflict: "owner" }).then(function (res) {
-      setSyncStatus(res.error ? "error" : "synced");
-    });
+  function retrySync() {
+    clearTimeout(syncRetry);syncRetry=setTimeout(function(){pullState();},15000);
   }
-  function pullState(force) {
-    if (!sb || !sbUser || demoLive) return;   // never pull over a live demo
-    sb.from("notebooks").select("data").eq("owner", sbUser.id).maybeSingle().then(function (res) {
-      if (res.error) { setSyncStatus("error"); return; }
-      if (!res.data || !res.data.data) { setSyncStatus("synced"); return; }
-      var remote = res.data.data;
-      if (force || (remote.updatedAt || 0) > (state.updatedAt || 0)) {
-        try { localStorage.setItem(KEY+"-before-cloud",JSON.stringify(state)); } catch(e) {}
-        hydrate(remote);
-        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-        render();
+  function syncRowValid(row) {return !row||(validNotebook(row.data)&&typeof row.updated_at==="string");}
+  function currentSync(epoch,id){return syncEpoch===epoch&&sbUser&&sbUser.id===id;}
+  function setConflict(row) {
+    syncConflict={row:row};
+    try{preserveRecovery(JSON.parse(JSON.stringify(state)),row&&row.data,"Different cloud and device versions");}
+    catch(e){alert("Storage is full. Export a backup before resolving the sync conflict.");}
+    setSyncStatus("conflict");
+  }
+  function adoptCloud(row) {
+    var before=JSON.parse(JSON.stringify(state));
+    var remote=row?row.data:JSON.parse(blankNotebook);
+    try{
+      if(syncDirty||syncMigration)preserveRecovery(before,row&&row.data,"Before using cloud notebook");
+      // Hydrate a clone because the migration methods transform their input.
+      hydrate(JSON.parse(JSON.stringify(remote)));
+      persistAccount(state,row?row.updated_at:null,true,false);
+    }catch(e){hydrate(before);setSyncStatus("error");return false;}
+    syncBase=row?row.updated_at:null;syncKnown=true;syncDirty=false;syncMigration=false;syncConflict=null;
+    render();setSyncStatus("synced");return true;
+  }
+  async function pullState(){
+    if(!sb||!sbUser||demoLive||deskTrial||syncBusy)return;
+    var id=sbUser.id,epoch=syncEpoch;
+    syncBusy=true;setSyncStatus(syncConflict?"conflict":"loading");
+    try{
+      var res=await sb.from("notebooks").select("data,updated_at").eq("owner",id).maybeSingle();
+      if(!currentSync(epoch,id))return;
+      if(res.error||!syncRowValid(res.data))throw new Error("cloud read failed");
+      var row=res.data, token=row?row.updated_at:null;
+      if(syncMigration){
+        if(row&&JSON.stringify(state)===JSON.stringify(row.data)){adoptCloud(row);}
+        else setConflict(row);
+        return;
       }
-      setSyncStatus("synced");
-    });
+      if(syncDirty){
+        if(!syncKnown||token!==syncBase){setConflict(row);return;}
+        syncConflict=null;setSyncStatus("local");
+        // Write only against the server version that was actually read.
+        clearTimeout(pushTimer);pushTimer=setTimeout(doPush,0);
+        return;
+      }
+      if(syncKnown&&token===syncBase){syncConflict=null;setSyncStatus("synced");return;}
+      if(!syncSafe()){retrySync();setSyncStatus("local");return;}
+      adoptCloud(row);
+    }catch(e){if(currentSync(epoch,id)){setSyncStatus(navigator.onLine===false?"offline":"error");retrySync();}}
+    finally{if(currentSync(epoch,id))syncBusy=false;}
   }
-  function subscribeRealtime() {
-    if (!sb || !sbUser || syncChan) return;
-    syncChan = sb.channel("nb-" + sbUser.id)
-      .on("postgres_changes",
-        { event: "*", schema: "public", table: "notebooks", filter: "owner=eq." + sbUser.id },
-        function (payload) {
-          if (demoLive) return;   // ignore remote changes while demoing
-          if (payload.new && payload.new.data) {
-            var remote = payload.new.data;
-            if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
-              // Don't clobber an in-progress edit (tag picker open, workbench, etc.).
-              if (tagEditing != null || workbenchId != null || deskView === "write") {
-                pendingRemote = remote;
-                return;
-              }
-              hydrate(remote);
-              try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-              render();
+  async function doPush(){
+    if(!sb||!sbUser||demoLive||deskTrial||syncBusy||!syncDirty||syncConflict)return;
+    if(!syncKnown){pullState();return;}
+    var id=sbUser.id,epoch=syncEpoch,revision=syncRevision,base=syncBase;
+    var payload=JSON.parse(JSON.stringify(state));
+    var stamp=new Date(Math.max(Date.now(),base?Date.parse(base)+1:0)).toISOString();
+    syncBusy=true;setSyncStatus("saving");
+    try{
+      // Never upsert a whole snapshot over a different revision. Insert only for a new account.
+      var q=sb.from("notebooks"),res;
+      if(base===null) res=await q.insert({owner:id,data:payload,updated_at:stamp}).select("updated_at").maybeSingle();
+      else res=await q.update({data:payload,updated_at:stamp}).eq("owner",id).eq("updated_at",base).select("updated_at").maybeSingle();
+      if(!currentSync(epoch,id))return;
+      if((res.error&&res.error.code==="23505")||(!res.error&&!res.data)){
+        clearTimeout(pushTimer);pushTimer=setTimeout(pullState,0);return;
+      }
+      if(res.error||!res.data||!res.data.updated_at)throw new Error("cloud save failed");
+      var stillDirty=revision!==syncRevision;
+      persistAccount(state,res.data.updated_at,true,stillDirty);
+      syncBase=res.data.updated_at;syncDirty=stillDirty;
+      setSyncStatus(stillDirty?"local":"synced");
+      if(stillDirty)schedulePush();
+    }catch(e){if(currentSync(epoch,id)){setSyncStatus(navigator.onLine===false?"offline":"error");retrySync();}}
+    finally{if(currentSync(epoch,id))syncBusy=false;}
+  }
+  function resolveSyncConflict(choice){
+    if(!syncConflict||!sbUser||syncBusy)return;
+    if(!syncSafe()&&document.activeElement&&document.activeElement.tagName!=="BUTTON"){alert("Finish your current edit before resolving sync.");return;}
+    var row=syncConflict.row;
+    if(!confirm(choice==="local"?"Use this device’s notebook in the cloud? The other version will be kept in recovery copies on this device.":"Use the cloud notebook? This device’s version will be kept in recovery copies."))return;
+    try{
+      preserveRecovery(JSON.parse(JSON.stringify(state)),row&&row.data,"Resolved sync conflict");
+      if(choice==="cloud"){adoptCloud(row);return;}
+      var base=row?row.updated_at:null;
+      persistAccount(state,base,true,true);
+      syncBase=base;syncKnown=true;syncDirty=true;syncMigration=false;syncConflict=null;syncRevision++;
+      schedulePush();
+    }catch(e){alert("Could not preserve a recovery copy. Export your notebook before continuing.");}
+  }
+  function exportRecovery(){
+    try{
+      var copies=sbUser?readStored(recoveryKey())||[]:[];
+      if(syncConflict)copies.unshift({date:new Date().toISOString(),reason:"Current conflict",local:state,cloud:syncConflict.row&&syncConflict.row.data});
+      var legacy=readStored(KEY);
+      // Legacy copy is device-wide; only include it when it was explicitly selected for migration.
+      if(syncMigration&&legacy)copies.push({reason:"Original device notebook",local:legacy});
+      if(!copies.length){alert("No recovery copies on this device.");return;}
+      studioDownload(JSON.stringify(copies,null,2),"bits-recovery-"+new Date().toISOString().slice(0,10)+".json","application/json");
+    }catch(e){alert("Recovery export failed.");}
+  }
+  function subscribeRealtime(){
+    if(!sb||!sbUser||syncChan)return;
+    var epoch=syncEpoch,id=sbUser.id;
+    syncChan=sb.channel("nb-"+id).on("postgres_changes",
+      {event:"*",schema:"public",table:"notebooks",filter:"owner=eq."+id},
+      function(){if(currentSync(epoch,id))pullState();}).subscribe();
+  }
+  function syncSetUser(user){
+    if((user&&sbUser&&user.id===sbUser.id)||(!user&&!sbUser)){updateAuthUI();return;}
+    clearTimeout(pushTimer);clearTimeout(syncRetry);
+    if(syncChan){sb.removeChannel(syncChan);syncChan=null;}
+    syncEpoch++;syncBusy=false;syncBase=null;syncKnown=false;syncDirty=false;syncConflict=null;syncMigration=false;
+    sbUser=user;
+    try{
+      hydrate(JSON.parse(blankNotebook));
+      if(user){
+        var cache=readStored(accountKey(user.id));
+        if(cache){
+          if(!validNotebook(cache.data))throw new Error("Invalid local notebook");
+          hydrate(cache.data);syncBase=cache.base;syncKnown=cache.known===true;syncDirty=cache.dirty===true;
+        }else{
+          var legacy=readStored(KEY),owner=localStorage.getItem(KEY+"-legacy-owner");
+          if(legacy&&validNotebook(legacy)&&(!owner||owner===user.id)){
+            // Ask before assigning a previously unscoped notebook to this account.
+            if(owner===user.id||confirm("An older notebook is saved on this device. Is it yours? OK keeps it with this account; Cancel opens your cloud notebook.")){
+              localStorage.setItem(KEY+"-legacy-owner",user.id);
+              hydrate(legacy);syncMigration=true;syncDirty=true;
             }
           }
-        })
-      .subscribe();
+          persistAccount(state,null,false,syncDirty);
+        }
+      }
+      volumeRestoreDraft();
+      updateAuthUI();render();
+      if(user){pullState();subscribeRealtime();}
+    }catch(e){
+      sbUser=null;updateAuthUI();setSyncStatus("error");
+      alert("The saved notebook could not be opened safely. No cloud data was changed.");
+    }
   }
   function updateAuthUI() {
     var gate = document.getElementById("authGate");
@@ -4267,15 +4407,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (!SYNC_READY) { setSyncStatus("offline"); return; }
     if (!window.supabase) { setSyncStatus("offline"); document.getElementById("authGate").classList.add("open"); document.getElementById("magicMsg").textContent="Sign-in could not load. Check your connection and reload, or open the trial notebook below."; return; }
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    sb.auth.getSession().then(function (res) {
-      sbUser = res.data.session ? res.data.session.user : null;
-      updateAuthUI();
-      if (sbUser) { pullState(true); subscribeRealtime(); }
-    });
     sb.auth.onAuthStateChange(function (_e, session) {
-      sbUser = session ? session.user : null;
-      updateAuthUI();
-      if (sbUser) { pullState(true); subscribeRealtime(); }
+      setTimeout(function(){ syncSetUser(session ? session.user : null); },0);
     });
     function readCreds() {
       return { email: document.getElementById("authEmail").value.trim(), pass: document.getElementById("authPass").value };
@@ -4304,7 +4437,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     };
     var outBtn = document.getElementById("signOut");
     if (outBtn) outBtn.onclick = function () {
-      sb.auth.signOut().then(function () { if (syncChan) { sb.removeChannel(syncChan); syncChan = null; } });
+      if(syncDirty&&!confirm("There is writing saved on this device that has not synced. Sign out anyway? It will be available on this device when you sign in again."))return;
+      deskPersistCapture();
+      sb.auth.signOut().then(function(res){if(res.error)alert("Sign-out failed. Try again.");});
     };
   }
 
@@ -9193,7 +9328,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var deskClassicRender=render;
   render=function(){deskClassicRender();deskRender();};
   var deskClassicAdd=addBit;
-  addBit=function(){if(!draft.value.trim())return;deskClassicAdd();deskRenderCaptureTags();deskPersistCapture();if(deskTrial)deskPersist();document.getElementById('deskCaptureStatus').textContent='Thought saved';};
+  addBit=function(){if(!draft.value.trim())return;var ok=deskClassicAdd();deskRenderCaptureTags();deskPersistCapture();if(ok===false)return;document.getElementById('deskCaptureStatus').textContent='Thought saved';};
   document.getElementById('addBtn').onclick=addBit;
   var deskClassicWorkbench=openWorkbench;
   openWorkbench=function(id,kind){deskClassicWorkbench(id,kind);deskRenderWorkbenchTags();};
@@ -10384,6 +10519,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var privacySection=settingsSection('Privacy');var lockControl=settingsMove(privacySection,'notesLockBtn','Private notes lock');
   var backupSection=settingsSection('Backup & restore');settingsMove(backupSection,'exportBtn','Export backup');settingsMove(backupSection,'importBtn','Restore from backup');settingsMove(backupSection,'importFile');
   var accountSection=settingsSection('Account');var accountMeta=el('div','settings-account-meta');accountSection.appendChild(accountMeta);['authWho','syncStatus'].forEach(function(id){accountMeta.appendChild(document.getElementById(id));});settingsMove(accountSection,'signOut','Sign out');var version=document.getElementById('verChip');version.classList.add('settings-version');settingsPage.appendChild(version);
+  var syncNotice=el('p','studio-hint');accountSection.appendChild(syncNotice);
+  accountSection.appendChild(deskButton('Sync now',function(){pullState();}));
+  var conflictLocal=deskButton('Keep this device’s notebook',function(){resolveSyncConflict('local');});
+  var conflictCloud=deskButton('Use cloud notebook',function(){resolveSyncConflict('cloud');});
+  conflictLocal.hidden=conflictCloud.hidden=true;accountSection.append(conflictLocal,conflictCloud);
+  backupSection.appendChild(deskButton('Export recovery copies',exportRecovery));
+  window.addEventListener('online',function(){pullState();});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)pullState();});
   function refreshLockLabel(){lockControl.textContent='Private notes lock · '+(state.notesPin?'On':'Off');}
   lockControl.addEventListener('click',refreshLockLabel);
   document.getElementById('signOut').addEventListener('click',function(){if(settingsDialog.open)settingsDialog.close();});
