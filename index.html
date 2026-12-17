@@ -2146,6 +2146,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <input type="file" id="importFile" accept=".json" style="display:none" />
       <button id="clearPileBtn" class="util-danger">Clear the pile…</button>
       <button id="freshStartBtn" class="util-danger">Start completely over…</button>
+      <button id="authChangePass" type="button" class="util-signout">Change password</button>
       <button id="signOut" class="util-signout">Sign out</button>
     </div>
   </div>
@@ -2326,6 +2327,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <input type="email" id="authEmail" placeholder="you@email.com" autocomplete="email" inputmode="email" />
       <input type="password" id="authPass" placeholder="password (6+ characters)" autocomplete="current-password" />
       <button id="authSignin">Sign in</button>
+      <button id="authForgot" type="button" style="background:transparent;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0">Forgot password?</button>
       <button id="authSignup" style="background:transparent;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;margin-top:6px">First time here? Create account</button>
       <div class="auth-msg" id="magicMsg" role="status"></div><a class="desk-auth-link" href="?demo=1">Try it with an empty notebook</a>
     </div>
@@ -2934,6 +2936,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var sb = null, sbUser = null, syncChan = null, pushTimer = null;
   var syncBase = null, syncKnown = false, syncDirty = false, syncBusy = false;
   var syncEpoch = 0, syncRevision = 0, syncConflict = null, syncRetry = null;
+  var offlineLocal=false, explicitSignout=false;
+  var OFFLINE_ACCOUNT_KEY=KEY+"-last-signed-in";
   var syncMigration = false; 
   var blankNotebook = JSON.stringify({poolMigrated:true,bits:[],truths:[],sets:[],buried:[],notes:[],theme:"ember",updatedAt:0});
   function accountKey(id) { return KEY+"-account-"+id; }
@@ -2974,7 +2978,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "You had it in the car. Where'd it go?"
   ];
 
-  var APP_VERSION = "v2.8.24";
+  var APP_VERSION = "v2.8.25";
   (function () {
     var vc = document.getElementById("verChip");
     if (vc) vc.textContent = APP_VERSION;
@@ -3264,7 +3268,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     flashCopied._t = setTimeout(function () { t.classList.remove("show"); }, 1100);
   }
   function buzz() {
-    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+    try { if (window.bitsHaptic) { window.bitsHaptic().catch(function(){}); return; } if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
   }
   function toast(msg) {
     var t = document.getElementById("copyToast");
@@ -3283,7 +3287,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     b.onclick = function (e) {
       e.stopPropagation();
       if (item.flag) delete item.flag; else item.flag = true;
-      save(); render();
+      if(save()!==false)buzz();render();
     };
     return b;
   }
@@ -4245,7 +4249,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       !(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
   }
   function schedulePush() {
-    if(!sb||!sbUser||demoLive||deskTrial)return;
+    if(!sbUser||demoLive||deskTrial)return;
+    if(offlineLocal||!sb){setSyncStatus("offline");return;}
     if(syncConflict){setSyncStatus("conflict");return;}
     setSyncStatus("local");
     clearTimeout(pushTimer);pushTimer=setTimeout(doPush,800);
@@ -4274,7 +4279,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     render();setSyncStatus("synced");return true;
   }
   async function pullState(){
-    if(!sb||!sbUser||demoLive||deskTrial||syncBusy)return;
+    if(!sb||!sbUser||offlineLocal||demoLive||deskTrial||syncBusy)return;
     var id=sbUser.id,epoch=syncEpoch;
     syncBusy=true;setSyncStatus(syncConflict?"conflict":"loading");
     try{
@@ -4301,7 +4306,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     finally{if(currentSync(epoch,id))syncBusy=false;}
   }
   async function doPush(){
-    if(!sb||!sbUser||demoLive||deskTrial||syncBusy||!syncDirty||syncConflict)return;
+    if(!sb||!sbUser||offlineLocal||demoLive||deskTrial||syncBusy||!syncDirty||syncConflict)return;
     if(!syncKnown){pullState();return;}
     var id=sbUser.id,epoch=syncEpoch,revision=syncRevision,base=syncBase;
     var payload=JSON.parse(JSON.stringify(state));
@@ -4351,14 +4356,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }catch(e){alert("Recovery export failed.");}
   }
   function subscribeRealtime(){
-    if(!sb||!sbUser||syncChan)return;
+    if(!sb||!sbUser||offlineLocal||syncChan)return;
     var epoch=syncEpoch,id=sbUser.id;
     syncChan=sb.channel("nb-"+id).on("postgres_changes",
       {event:"*",schema:"public",table:"notebooks",filter:"owner=eq."+id},
       function(){if(currentSync(epoch,id))pullState();}).subscribe();
   }
-  function syncSetUser(user){
-    if((user&&sbUser&&user.id===sbUser.id)||(!user&&!sbUser)){updateAuthUI();return;}
+  function syncSetUser(user,isOffline){
+    var wasOffline=offlineLocal;offlineLocal=!!isOffline;
+    if(user&&sbUser&&user.id===sbUser.id){
+      sbUser=user;updateAuthUI();
+      if(wasOffline&&!offlineLocal){rememberOfflineAccount(user);pullState();subscribeRealtime();}
+      else if(offlineLocal)setSyncStatus("offline");
+      return;
+    }
+    if(!user&&!sbUser){updateAuthUI();return;}
     clearTimeout(pushTimer);clearTimeout(syncRetry);
     if(syncChan){sb.removeChannel(syncChan);syncChan=null;}
     syncEpoch++;syncBusy=false;syncBase=null;syncKnown=false;syncDirty=false;syncConflict=null;syncMigration=false;
@@ -4384,11 +4396,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
       volumeRestoreDraft();
       updateAuthUI();render();
-      if(user){pullState();subscribeRealtime();}
+      if(user){if(offlineLocal)setSyncStatus("offline");else {rememberOfflineAccount(user);pullState();subscribeRealtime();}}
     }catch(e){
       sbUser=null;updateAuthUI();setSyncStatus("error");
       alert("The saved notebook could not be opened safely. No cloud data was changed.");
     }
+  }
+  function rememberOfflineAccount(user){
+    try{localStorage.setItem(OFFLINE_ACCOUNT_KEY,JSON.stringify({id:user.id}));}catch(e){}
+  }
+  function openOfflineNotebook(){
+    if(explicitSignout||deskTrial)return false;
+    try{
+      var last=readStored(OFFLINE_ACCOUNT_KEY);
+      if(!last||!last.id)return false;
+      var cache=readStored(accountKey(last.id));
+      if(!cache||!validNotebook(cache.data))return false;
+      syncSetUser({id:last.id},true);return !!sbUser;
+    }catch(e){return false;}
+  }
+  function acceptAuthEvent(event,session){
+    if(explicitSignout&&event!=="SIGNED_IN"){syncSetUser(null);return;}
+    if(session&&session.user){
+      explicitSignout=false;syncSetUser(session.user,false);return;
+    }
+    // A failed refresh without network must not lock out the local notebook.
+    if(navigator.onLine===false&&openOfflineNotebook())return;
+    try{localStorage.removeItem(OFFLINE_ACCOUNT_KEY);}catch(e){}
+    syncSetUser(null);
+  }
+  async function resumeOnline(){
+    if(!offlineLocal){pullState();return;}
+    if(!sb){location.reload();return;}
+    try{
+      var res=await sb.auth.getSession();
+      if(res.error){setSyncStatus("error");return;}
+      acceptAuthEvent("INITIAL_SESSION",res.data.session);
+    }catch(e){setSyncStatus("error");}
   }
   function updateAuthUI() {
     var gate = document.getElementById("authGate");
@@ -4396,19 +4440,62 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (sbUser) {
       gate.classList.remove("open");
       if (!draft.value) { try { draft.value=localStorage.getItem(deskDraftKey())||""; pendingForms=JSON.parse(localStorage.getItem(deskDraftKey()+"-forms")||"[]"); if(!Array.isArray(pendingForms))pendingForms=[]; deskRestoreCaptureMeta(); deskRenderCaptureTags(); } catch(e) {} }
-      if (who) who.textContent = sbUser.email || "signed in";
+      if (who) who.textContent = offlineLocal?"Offline notebook":sbUser.email || "signed in";
     } else {
       gate.classList.add("open");
       setSyncStatus("");
     }
   }
+  // Auth recovery is deliberately independent of notebook data.
+  var resetPage="https://thesmrtalec.github.io/bits-sync/reset-password.html";
+  function bindPasswordControls(){
+    var forgot=document.getElementById("authForgot"),change=document.getElementById("authChangePass");
+    var gateMessage=document.getElementById("magicMsg");
+    forgot.onclick=async function(){
+      var email=document.getElementById("authEmail").value.trim();
+      if(!email||!document.getElementById("authEmail").checkValidity()){gateMessage.textContent="Enter your account email first.";return;}
+      if(!sb||navigator.onLine===false){gateMessage.textContent="Connect to the internet to request a password reset.";return;}
+      forgot.disabled=true;gateMessage.textContent="Requesting reset email…";
+      try{
+        var result=await sb.auth.resetPasswordForEmail(email,{redirectTo:resetPage});
+        if(result.error)throw result.error;
+        gateMessage.textContent="If that account exists, a reset link will arrive by email. Check your spam folder.";
+      }catch(e){gateMessage.textContent="Couldn't request a reset right now. Check your connection or try again in a few minutes.";}
+      finally{forgot.disabled=false;}
+    };
+    var dlg=document.createElement("dialog");dlg.style.cssText="max-width:min(420px,90vw);width:90vw;padding:24px;border:1px solid var(--rule,#777);border-radius:12px;background:var(--bg,#21201d);color:var(--ink,#eee);box-sizing:border-box";
+    var form=document.createElement("form");form.innerHTML='<h2>Change password</h2><label style="display:block;margin:12px 0">New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required style="display:block;width:100%;box-sizing:border-box"></label><label style="display:block;margin:12px 0">Confirm new password<input name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required style="display:block;width:100%;box-sizing:border-box"></label><p role="status"></p><button type="submit">Change password</button> <button type="button">Cancel</button>';
+    dlg.appendChild(form);document.body.appendChild(dlg);
+    var message=form.querySelector('[role="status"]'),submit=form.querySelector('[type="submit"]');
+    form.querySelector('[type="button"]').onclick=function(){dlg.close();};
+    dlg.addEventListener("close",function(){form.reset();message.textContent="";});
+    change.onclick=function(){
+      if(!sb||!sbUser||navigator.onLine===false){alert("Connect and sign in to change your password.");return;}
+      // Settings may already be open as a modal dialog; put this one on top.
+      dlg.showModal();
+    };
+    form.onsubmit=async function(e){
+      e.preventDefault();var password=form.elements.newPassword.value,again=form.elements.confirmPassword.value;
+      if(password.length<8||password!==again){message.textContent="Use at least eight characters and make both passwords match.";return;}
+      submit.disabled=true;message.textContent="Updating…";
+      try{
+        var result=await sb.auth.updateUser({password:password});
+        if(result.error)throw result.error;
+        form.reset();dlg.close();alert("Password changed. Your notebook is unchanged.");
+      }catch(e){message.textContent="Password could not be changed. If your sign-in is old, sign in again or request a reset email.";}
+      finally{submit.disabled=false;}
+    };
+  }
+
   function initSupabase() {
+    bindPasswordControls();
     if (deskTrial) { setSyncStatus(""); return; }
     if (!SYNC_READY) { setSyncStatus("offline"); return; }
-    if (!window.supabase) { setSyncStatus("offline"); document.getElementById("authGate").classList.add("open"); document.getElementById("magicMsg").textContent="Sign-in could not load. Check your connection and reload, or open the trial notebook below."; return; }
+    if(navigator.onLine===false&&openOfflineNotebook())setSyncStatus("offline");
+    if (!window.supabase) { if(sbUser&&offlineLocal)return;if(!sbUser&&navigator.onLine===false&&openOfflineNotebook())return;setSyncStatus("offline"); document.getElementById("authGate").classList.add("open"); document.getElementById("magicMsg").textContent="Sign-in could not load. Check your connection and reload, or open the trial notebook below."; return; }
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     sb.auth.onAuthStateChange(function (_e, session) {
-      setTimeout(function(){ syncSetUser(session ? session.user : null); },0);
+      setTimeout(function(){ acceptAuthEvent(_e,session); },0);
     });
     function readCreds() {
       return { email: document.getElementById("authEmail").value.trim(), pass: document.getElementById("authPass").value };
@@ -4438,8 +4525,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var outBtn = document.getElementById("signOut");
     if (outBtn) outBtn.onclick = function () {
       if(syncDirty&&!confirm("There is writing saved on this device that has not synced. Sign out anyway? It will be available on this device when you sign in again."))return;
+      if(!sb||offlineLocal||navigator.onLine===false){alert("Connect to the internet before signing out so we can securely end your session.");return;}
       deskPersistCapture();
-      sb.auth.signOut().then(function(res){if(res.error)alert("Sign-out failed. Try again.");});
+      explicitSignout=true;
+      try{localStorage.removeItem(OFFLINE_ACCOUNT_KEY);}catch(e){}
+      sb.auth.signOut().then(function(res){if(res.error){explicitSignout=false;if(sbUser)rememberOfflineAccount(sbUser);alert("Sign-out failed. Try again.");}});
     };
   }
 
@@ -9328,7 +9418,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   var deskClassicRender=render;
   render=function(){deskClassicRender();deskRender();};
   var deskClassicAdd=addBit;
-  addBit=function(){if(!draft.value.trim())return;var ok=deskClassicAdd();deskRenderCaptureTags();deskPersistCapture();if(ok===false)return;document.getElementById('deskCaptureStatus').textContent='Thought saved';};
+  addBit=function(){if(!draft.value.trim())return;var ok=deskClassicAdd();deskRenderCaptureTags();deskPersistCapture();if(ok===false)return;buzz();document.getElementById('deskCaptureStatus').textContent='Thought saved';};
   document.getElementById('addBtn').onclick=addBit;
   var deskClassicWorkbench=openWorkbench;
   openWorkbench=function(id,kind){deskClassicWorkbench(id,kind);deskRenderWorkbenchTags();};
@@ -10322,7 +10412,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     var title=simpleListDraft.title.trim(),items=simpleListDraft.items.split(/\r?\n/).map(function(x){return x.trim();}).filter(Boolean);if(!title){toast('Give the list a heading.');return;}
     var l={id:uid(),title:title,items:items.map(function(t){return {id:uid(),text:t,star:false,created:Date.now()};}),tags:deskCaptureTopicValues(),draft:'',created:Date.now(),updated:Date.now()};
     thoughtLists().unshift(l);deskTrackWords(deskWordCount(title+' '+items.join(' ')));if(save()===false){thoughtLists().shift();return;}
-    simpleListDraft={title:'',items:''};simpleSaveListDraft();deskCaptureMaterial='';deskCaptureTopics=[];deskCaptureTopicDraft='';pendingForms=[];deskRenderCaptureTags();deskPersistCapture();toast('List saved.');
+    simpleListDraft={title:'',items:''};simpleSaveListDraft();deskCaptureMaterial='';deskCaptureTopics=[];deskCaptureTopicDraft='';pendingForms=[];deskRenderCaptureTags();deskPersistCapture();buzz();toast('List saved.');
   };
   document.getElementById('addBtn').onclick=addBit;
   listsNav.hidden=true;
@@ -10518,14 +10608,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   ['appearancePicker','appearanceAccentLabel','themePicker'].forEach(function(id){settingsMove(appearanceSection,id);});
   var privacySection=settingsSection('Privacy');var lockControl=settingsMove(privacySection,'notesLockBtn','Private notes lock');
   var backupSection=settingsSection('Backup & restore');settingsMove(backupSection,'exportBtn','Export backup');settingsMove(backupSection,'importBtn','Restore from backup');settingsMove(backupSection,'importFile');
-  var accountSection=settingsSection('Account');var accountMeta=el('div','settings-account-meta');accountSection.appendChild(accountMeta);['authWho','syncStatus'].forEach(function(id){accountMeta.appendChild(document.getElementById(id));});settingsMove(accountSection,'signOut','Sign out');var version=document.getElementById('verChip');version.classList.add('settings-version');settingsPage.appendChild(version);
+  var accountSection=settingsSection('Account');var accountMeta=el('div','settings-account-meta');accountSection.appendChild(accountMeta);['authWho','syncStatus'].forEach(function(id){accountMeta.appendChild(document.getElementById(id));});settingsMove(accountSection,'authChangePass','Change password');settingsMove(accountSection,'signOut','Sign out');var version=document.getElementById('verChip');version.classList.add('settings-version');settingsPage.appendChild(version);
   var syncNotice=el('p','studio-hint');accountSection.appendChild(syncNotice);
-  accountSection.appendChild(deskButton('Sync now',function(){pullState();}));
+  accountSection.appendChild(deskButton('Sync now',resumeOnline));
   var conflictLocal=deskButton('Keep this device’s notebook',function(){resolveSyncConflict('local');});
   var conflictCloud=deskButton('Use cloud notebook',function(){resolveSyncConflict('cloud');});
   conflictLocal.hidden=conflictCloud.hidden=true;accountSection.append(conflictLocal,conflictCloud);
   backupSection.appendChild(deskButton('Export recovery copies',exportRecovery));
-  window.addEventListener('online',function(){pullState();});
+  window.addEventListener('online',resumeOnline);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)pullState();});
   function refreshLockLabel(){lockControl.textContent='Private notes lock · '+(state.notesPin?'On':'Off');}
   lockControl.addEventListener('click',refreshLockLabel);
