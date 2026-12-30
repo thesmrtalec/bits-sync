@@ -11355,9 +11355,68 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       if(tab==='versions')versions();else links();
     }
     function commit(){save();bitButtons();paint();}
+    function readLinked(group){
+      const rows=group.map(x=>({choices:[x,...(x.variants||[])],pick:0,included:true}));
+      box.replaceChildren();box.scrollTop=0;box.setAttribute('aria-label','Reading view');
+      const header=el('header'),options=el('details'),summary=el('summary'),controls=el('div'),copy=el('div','bit-copy');
+      studioButton(header,'‹ Linked bits',paint);
+      const print=studioButton(header,'Print / Save PDF',printReading);
+      options.append(summary,controls);summary.style.cssText='padding:14px 0;cursor:pointer;font-weight:600';
+      copy.style.cssText='font-size:21px;line-height:1.55;padding-bottom:20px';
+      box.append(header,options,copy);
+      function words(){return rows.filter(r=>r.included).map(r=>r.choices[r.pick].text);}
+      function refresh(){
+        const lines=words();
+        summary.textContent='Choose bits & wording · '+lines.length+' of '+rows.length;
+        copy.textContent=lines.join('\n\n')||'Choose at least one bit to read.';
+        print.disabled=!lines.length;
+      }
+      function configure(){
+        controls.replaceChildren(el('p','studio-hint','Changes here apply only to this reading.'));
+        rows.forEach((r,i)=>{
+          const row=el('article'),label=el('label'),check=el('input');
+          check.type='checkbox';check.checked=r.included;check.style.cssText='width:20px;height:20px;flex:none;accent-color:var(--accent)';
+          label.style.cssText='display:flex;align-items:start;gap:10px';
+          check.onchange=()=>{r.included=check.checked;refresh();};
+          label.append(check,el('span',null,r.choices[0].text.slice(0,100)));
+          row.append(label);controls.append(row);
+          const bar=bitActions(row);
+          bitMoves(bar,rows,i,configure);
+          if(r.choices.length>1){
+            const sel=el('select');sel.setAttribute('aria-label','Wording for bit '+(i+1));
+            r.choices.forEach((v,j)=>sel.add(new Option(j?v.label:'Primary',String(j))));
+            sel.selectedIndex=r.pick;sel.onchange=()=>{r.pick=sel.selectedIndex;refresh();};bar.append(sel);
+          }
+        });
+        studioButton(controls,'Read',()=>{options.open=false;box.scrollTop=0;});
+        refresh();
+      }
+      function printReading(){
+        clearBitsPrint();
+        const pages=el('div');pages.id='printPages';
+        words().forEach(text=>{
+          const part=el('div',null,text);
+          part.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;orphans:3;widows:3;padding-bottom:.85em';
+          pages.append(part);
+        });
+        pages.lastChild.style.paddingBottom='0';
+        // Measure inside the narrower A4 width and shorter Letter height, less 18mm margins.
+        pages.style.cssText='display:block!important;position:fixed;visibility:hidden;width:173mm;top:0;left:0;overflow-wrap:anywhere';
+        document.body.append(pages);
+        for(let pt=18;pt>=11;pt-=0.5){
+          pages.style.font=pt+'pt/1.32 Georgia,serif';
+          if(pages.scrollHeight<=241*96/25.4)break;
+        }
+        const font=pages.style.font;
+        pages.style.cssText='font:'+font;
+        document.body.classList.add('printing');window.print();
+      }
+      configure();
+    }
     function links(){
       const group=bitGroup(e);
-      box.append(el('p','studio-hint','Default order for new sets. Changes here leave saved sets alone.'));
+      studioButton(bitActions(box),'Reading view',()=>readLinked(group)).classList.add('bit-main');
+      box.append(el('p','studio-hint','Set the order for reading and new sets. Saved sets keep their order.'));
       const bar=bitActions(box);
       const select=el('select');select.setAttribute('aria-label','Destination set');select.add(new Option('New set',''));
       (state.sets||[]).forEach(s=>select.add(new Option(s.name||'Untitled set',s.id)));
