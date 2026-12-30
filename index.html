@@ -9970,7 +9970,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
 
   deskRenderUnifiedNotebook=function(){
-    var list=document.getElementById('list');list.innerHTML='';var rows=deskUnifiedEntries();if(!rows.length){list.appendChild(el('p','desk-empty',deskMaterialFilter!=='all'||deskTopicFilter?'No entries match these filters.':deskNotebookStatus==='new'?'No untouched thoughts here.':deskNotebookStatus==='worked'?'Nothing worked yet.':'Nothing here yet.'));return;}var last='';
+    var list=document.getElementById('list');list.innerHTML='';var rows=deskUnifiedEntries();if(!rows.length){list.appendChild(el('p','desk-empty',deskMaterialFilter!=='all'||deskTopicFilter?'No entries match these filters.':deskNotebookStatus==='new'?'No untouched thoughts here.':deskNotebookStatus==='worked'?'Nothing worked yet.':'Nothing here yet.'));return;}var last=''; const linkedIndex=bitIndex();
     rows.forEach(function(row){
       var entry=row.entry,day=truthDayKey(entry.created||Date.now());
       if(day!==last){
@@ -9995,6 +9995,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       var meta=[deskMaterialLabel(simpleType(entry)),deskEntryCounts(entry)];
       if(isTruth(entry)||hasForm(entry,'take')) meta.push('Truth');
       if(entry.tested) meta.push('Tested');
+      const linked=bitGroup(entry,linkedIndex).length-1,alts=(entry.variants||[]).length;
+      if(linked)meta.push(linked+' linked');
+      meta.push(alts+(alts===1?' alternate':' alternates'));
       var footer=el('div','desk-entry-meta-row'),details=el('button',null,open?'Hide details':'Details');
       details.type='button';
       details.setAttribute('aria-expanded',String(open));
@@ -10134,13 +10137,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function studioEntries(){return (state.truths||[]).concat(state.bits||[]).filter(function(e,i,a){return a.findIndex(function(x){return x.id===e.id;})===i;}).sort(function(a,b){return Number(!!b.flag)-Number(!!a.flag);});}
   function studioDeck(s,cues){var pages=[];studioInitSet(s).topics.forEach(function(t){t.items.filter(function(i){return !i.parked;}).forEach(function(i){var text=cues?(i.cue||t.name):i.text;if(text.trim())pages.push({title:t.name,text:text});if(i.transition&&i.transition.trim())pages.push({title:'Transition',text:i.transition});});});return pages;}
   function studioDownload(text,name,type){var url=URL.createObjectURL(new Blob([text],{type:type})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);}
-  function studioSlides(s,cues,includePunchlines){
-    var pages=studioDeck(s,cues,includePunchlines);if(!pages.length){toast('Add performance text to your running order first.');return;}
+  function studioSlides(s,cues,includePunchlines,ordered){
+    var pages=ordered||studioDeck(s,cues,includePunchlines);if(!pages.length){toast('Add performance text to your running order first.');return;}
     var data=JSON.stringify(pages).replace(/</g,'\\u003c'),title=String(s.name||'Set').replace(/[<>&"]/g,'');
     var doc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>*{box-sizing:border-box}body{margin:0;background:#f4f0e7;color:#25241f;font:24px Georgia,serif}article{display:none;min-height:100vh;padding:8vh 9vw 100px}article.on{display:flex;flex-direction:column;justify-content:center}h2{font:14px system-ui;text-transform:uppercase;letter-spacing:.15em;color:#756951}p{white-space:pre-wrap;line-height:1.45;font-size:clamp(24px,4vw,52px);margin:20px 0}mark{background:#ffdc78;color:#271e10;border-radius:2px;print-color-adjust:exact;-webkit-print-color-adjust:exact}nav{position:fixed;bottom:0;background:#f4f0e7;width:100%;padding:18px;display:flex;gap:15px;justify-content:center;align-items:center}button{font:16px system-ui;padding:10px 15px}small{font:14px system-ui}@media print{article,article.on{display:block;min-height:100vh;break-after:page}nav{display:none}p{font-size:28px}}</style></head><body><main></main><nav><button id="prev">←</button><small></small><button id="next">→</button><button onclick="window.print()">Print / PDF</button></nav><script>var pages='+data+',at=0;var main=document.querySelector("main");pages.forEach(function(p){var a=document.createElement("article"),h=document.createElement("h2"),b=document.createElement("p");h.textContent=p.title;var pos=0;(p.punchlines||[]).forEach(function(r){b.append(document.createTextNode(p.text.slice(pos,r.start)));var m=document.createElement("mark");m.textContent=p.text.slice(r.start,r.end);b.append(m);pos=r.end});b.append(document.createTextNode(p.text.slice(pos)));a.append(h,b);main.append(a)});function show(){document.querySelectorAll("article").forEach(function(a,i){a.classList.toggle("on",i===at)});document.querySelector("small").textContent=(at+1)+" / "+pages.length;document.getElementById("prev").disabled=at===0;document.getElementById("next").disabled=at===pages.length-1}function step(d){at=Math.max(0,Math.min(pages.length-1,at+d));show()}document.getElementById("prev").onclick=function(){step(-1)};document.getElementById("next").onclick=function(){step(1)};document.onkeydown=function(e){if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();step(1)}if(e.key==="ArrowLeft")step(-1)};var sx;document.ontouchstart=function(e){sx=e.changedTouches[0].clientX};document.ontouchend=function(e){var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>50)step(dx<0?1:-1)};show();<\/script></body></html>';
     studioDownload(doc,(s.name||'set').replace(/[^a-z0-9_-]/gi,'_')+(cues?'-cues':'-slides')+'.html','text/html');
   }
-  function studioRehearse(s){var pages=studioDeck(s,false,true);if(!pages.length){toast('Add performance text first.');return;}var o=el('div','studio-rehearse'),index=0,start=Date.now(),slideStart=start,times=[];var head=el('div','studio-tools'),clock=el('span');studioButton(head,'Close',close);head.appendChild(clock);var title=el('h2'),body=el('div','studio-slide'),nav=el('div','studio-tools');studioButton(nav,'← Back',function(){step(-1)});studioButton(nav,'Next →',function(){step(1)});studioButton(nav,'Finish',function(){s.studio.lastRun={seconds:Math.round((Date.now()-start)/1000),at:Date.now()};studioSave(s);close();renderSets();});o.append(head,title,body,nav);document.body.appendChild(o);var tick=setInterval(function(){clock.textContent=fmtSec(Math.round((Date.now()-start)/1000));},500);function paint(){title.textContent=pages[index].title+' · '+(index+1)+' / '+pages.length;paintPunchlines(body,pages[index].text,pages[index].punchlines||[]);}function step(d){index=Math.max(0,Math.min(pages.length-1,index+d));paint();}function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);}function close(){clearInterval(tick);document.removeEventListener('keydown',key);o.remove();}document.addEventListener('keydown',key);paint();}
+  function studioRehearse(s,ordered){var pages=ordered||studioDeck(s,false,true);if(!pages.length){toast('Add performance text first.');return;}var o=el('div','studio-rehearse'),index=0,start=Date.now(),slideStart=start,times=[];var head=el('div','studio-tools'),clock=el('span');studioButton(head,'Close',close);head.appendChild(clock);var title=el('h2'),body=el('div','studio-slide'),nav=el('div','studio-tools');studioButton(nav,'← Back',function(){step(-1)});studioButton(nav,'Next →',function(){step(1)});studioButton(nav,'Finish',function(){s.studio.lastRun={seconds:Math.round((Date.now()-start)/1000),at:Date.now()};studioSave(s);close();renderSets();});o.append(head,title,body,nav);document.body.appendChild(o);var tick=setInterval(function(){clock.textContent=fmtSec(Math.round((Date.now()-start)/1000));},500);function paint(){title.textContent=pages[index].title+' · '+(index+1)+' / '+pages.length;paintPunchlines(body,pages[index].text,pages[index].punchlines||[]);}function step(d){index=Math.max(0,Math.min(pages.length-1,index+d));paint();}function key(e){if(e.key==='Escape')close();if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);}function close(){clearInterval(tick);document.removeEventListener('keydown',key);o.remove();}document.addEventListener('keydown',key);paint();}
   renderSets=function(){
     var host=document.getElementById('list');host.innerHTML='';state.sets=state.sets||[];
     if(!setOpen){var bar=el('div','studio-tools');studioButton(bar,'+ New set',function(){var s={id:studioId(),name:'Untitled set',bitIds:[],created:Date.now(),studio:{target:'',topics:[]}};state.sets.unshift(s);setOpen=s.id;studioTopic=null;save();renderSets();});host.appendChild(bar);host.appendChild(el('p','studio-hint','Start with topics. Find material, write, and shape your running order.'));
@@ -10212,12 +10215,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   renderSets=function(){
     var host=document.getElementById('list');host.innerHTML='';state.sets=state.sets||[];
     function newSet(){var s={id:studioId(),name:'Ward open mic',bitIds:[],created:Date.now(),studio:{target:'',topics:[]},paper:{gig:'Next week · Ward open mic\nYouth focus, ward members, and possible guests.',considering:'',draft:'',cues:''}};state.sets.unshift(s);setOpen=s.id;paperTab='considering';save();renderSets();}
-    if(!setOpen){var top=el('div','studio-tools');studioButton(top,'+ New set',newSet);host.appendChild(top);host.appendChild(el('p','studio-hint','Somewhere to think. Start anywhere; nothing needs to be decided yet.'));state.sets.forEach(function(s){var p=paperSet(s),b=el('button','studio-set');b.appendChild(el('strong',null,s.name||'Untitled set'));b.appendChild(el('span',null,(p.gig.split('\n')[0]||'No gig details yet')+' · '+deskWordCount(p.draft)+' words in the set'));b.onclick=function(){setOpen=s.id;paperTab='considering';renderSets();};host.appendChild(b);});return;}
+    if(!setOpen){var top=el('div','studio-tools');studioButton(top,'+ New set',newSet);host.appendChild(top);host.appendChild(el('p','studio-hint','Somewhere to think. Start anywhere; nothing needs to be decided yet.'));state.sets.forEach(function(s){var p=paperSet(s),b=el('button','studio-set');b.appendChild(el('strong',null,s.name||'Untitled set'));b.appendChild(el('span',null,(p.gig.split('\n')[0]||'No gig details yet')+' · '+deskWordCount(p.draft)+' draft words'+(s.lineup?.length?' · '+s.lineup.filter(r=>!r.skipped).length+' in order':'')));b.onclick=function(){setOpen=s.id;paperTab=s.lineup?.length?'order':'considering';renderSets();};host.appendChild(b);});return;}
     var s=state.sets.find(function(x){return x.id===setOpen;});if(!s){setOpen=null;renderSets();return;}var p=paperSet(s);var top=el('div','paper-top');studioButton(top,'‹ All sets',function(){setOpen=null;renderSets();});var status=el('span','paper-status','Saved');top.appendChild(status);host.appendChild(top);
     function persist(){studioSave(s);status.textContent='Saved';}
     var title=studioField(host,'Set name',s.name,function(v){s.name=v;persist();});title.classList.add('paper-title');title.placeholder='Untitled set';
     var gig=document.createElement('details');gig.className='paper-gig';var sum=el('summary',null,'The gig · '+(p.gig.split('\n')[0]||'Add details whenever'));gig.appendChild(sum);var gf=studioField(gig,'Audience, occasion, length—whatever matters',p.gig,function(v){p.gig=v;sum.textContent='The gig · '+(v.split('\n')[0]||'Add details whenever');persist();},true);gf.placeholder='Who’s there? What’s the occasion?';host.appendChild(gig);
-    var tabs=el('div','paper-tabs');[['considering','Considering'],['draft','The set']].forEach(function(pair){var b=studioButton(tabs,pair[1],function(){paperTab=pair[0];renderSets();});b.classList.toggle('paper-active',paperTab===pair[0]);b.setAttribute('aria-pressed',String(paperTab===pair[0]));});host.appendChild(tabs);
+    var tabs=el('div','paper-tabs');[['considering','Considering'],['draft','The set'],['order','Running order']].forEach(function(pair){var b=studioButton(tabs,pair[1],function(){paperTab=pair[0];renderSets();});b.classList.toggle('paper-active',paperTab===pair[0]);b.setAttribute('aria-pressed',String(paperTab===pair[0]));});host.appendChild(tabs);
+    if(paperTab==='order'){renderLineup(host,s,p,persist);return;}
     var layout=el('div','paper-layout'),page=el('section','paper-page'),side=el('aside','paper-side');layout.append(page,side);host.appendChild(layout);
     page.appendChild(el('h2',null,paperTab==='considering'?'Considering':'The set'));
     page.appendChild(el('p','studio-hint',paperTab==='considering'?'Topics, scraps, possibilities. Nothing here commits you to using it.':'One continuous draft. Put it in the order you want to say it.'));
@@ -10617,7 +10621,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   document.addEventListener('selectionchange',function(){if(document.activeElement===revisionPad)revisionTrack();});
   revisionPad.addEventListener('input',revisionReset);
   [revisionNew,revisionUpdate].forEach(function(btn){btn.addEventListener('pointerdown',function(){if(document.activeElement===revisionPad){var r=revisionRead();if(r)revisionSelection=r;}});});
-  var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();});};
+  var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();},'Add to Considering…');};
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
   // Spitball draws from the writer's own topics and explicitly designated premises.
   function simpleRiffPool(){
@@ -10660,7 +10664,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function simpleRestoreDrawer(){drawer.querySelectorAll('.simple-temp').forEach(function(x){x.remove();});Array.from(drawer.children).forEach(function(x){x.hidden=!!x.id||x.tagName==='DETAILS';});}
   document.getElementById('deskMore').addEventListener('click',simpleRestoreDrawer);
   ['circuitBtn','mirrorBtn','manifestoBtn','formsEdit','tourReplay','demoBtn','clearPileBtn','freshStartBtn'].forEach(function(id){document.getElementById(id).hidden=true;});
-  document.getElementById('deskSets').hidden=true;
+  document.getElementById('deskSets').hidden=false;
   Array.from(volumeMenu.children).forEach(function(b){if(b.textContent.trim()==='Writing sessions')b.hidden=true;});
   volumeMenu.appendChild(deskButton('Set aside',function(){document.getElementById('boneOpen').click();}));
   volumeMenu.appendChild(deskButton('Recover lists',function(){listOpenId=null;deskRoute('lists');}));
@@ -11248,6 +11252,218 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   new MutationObserver(function(){
     if(devDetails.ontoggle&&devOverlay.classList.contains('open'))devDetails.ontoggle();
   }).observe(document.body,{attributes:true,attributeFilter:['class']});
+
+  // Each member carries the same ordered IDs. Set rows preserve performance copies.
+  function bitIndex(){return new Map([...(state.bits||[]),...(state.truths||[])].map(x=>[x.id,x]));}
+  function bitGroup(e,byId){
+    if(!e.linkOrder)return [e];
+    byId=byId||bitIndex();
+    const members=e.linkOrder.map(id=>byId.get(id)).filter(x=>x&&(x.linkOrder||[]).includes(e.id));
+    return members.includes(e)?members:[e];
+  }
+  function writeGroup(group){
+    const ids=group.map(e=>e.id);
+    group.forEach(e=>{if(ids.length>1)e.linkOrder=ids;else delete e.linkOrder;});
+  }
+  const linkStyle=el('style',null,`
+    .bit-panel{box-sizing:border-box;width:min(94vw,610px);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--page);color:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:0 18px 20px}
+    .bit-panel::backdrop{background:#1119}
+    .bit-panel header,.bit-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .bit-panel header{background:var(--page);position:sticky;top:0;z-index:2;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--rule)}
+    .bit-panel h2{margin:0;font: bold 23px var(--serif)}
+    .bit-panel article,.run-list article{padding:14px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+    .bit-copy{font:18px/1.42 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 12px}
+    .bit-actions{margin:8px 0}
+    .bit-actions select,.bit-panel input,.bit-panel textarea{box-sizing:border-box;max-width:100%;min-width:0;font-size:16px;color:var(--ink);background:var(--page);border:1px solid var(--rule);padding:10px;border-radius:6px}
+    .bit-actions button,.bit-panel button{min-height:40px}
+    .bit-actions button:disabled{opacity:.35}
+    .bit-actions .bit-main{background:var(--accent)!important;color:var(--onaccent)!important}
+    .bit-actions .bit-move{min-width:40px;font-size:18px}
+    .bit-panel .bit-result,.run-list .bit-result{display:block;text-align:left;width:100%;white-space:normal;overflow-wrap:anywhere;margin:5px 0}
+    #devOriginalTools .bit-actions{width:100%;margin:0}
+    #devOriginalTools .bit-actions button{flex:1}
+    #list .paper-tabs{flex-wrap:wrap;display:flex;gap:4px}
+    #list .paper-tabs button{padding-inline:9px;flex:1 1 auto}
+    .run-list{max-width:740px;margin:auto}
+    .run-list .skipped .bit-copy{opacity:.5}
+    body:has(.bit-panel[open]){overflow:hidden}
+  `);document.head.append(linkStyle);
+  const bitTools=el('div','bit-actions');devOriginalTools.append(bitTools);
+  function bitButtons(){
+    const e=benchFind();if(!e)return;
+    bitTools.replaceChildren();
+    function show(tab){if(saveWorkbench()===false)return;devSetHighlight(false);deskBenchShowEntry();bitPanel(e,tab);}
+    studioButton(bitTools,'Linked bits · '+(bitGroup(e).length-1),()=>show('links'));
+    studioButton(bitTools,'Alternates · '+(e.variants||[]).length,()=>show('versions'));
+  }
+  const beforeLinks=openWorkbench;
+  openWorkbench=function(id,k){beforeLinks(id,k);bitButtons();};
+  function bitActions(parent){const bar=el('div','bit-actions');parent.append(bar);return bar;}
+  function bitMoves(bar,arr,i,done){
+    [-1,1].forEach(d=>{
+      const b=studioButton(bar,d<0?'↑':'↓',()=>{studioMove(arr,i,d);done();});
+      b.setAttribute('aria-label','Move bit '+(i+1)+(d<0?' up':' down'));
+      b.classList.add('bit-move');b.disabled=!arr[i+d];
+    });
+  }
+  function bitSearch(host,label,exclude,choose){
+    const index=bitIndex(),results=el('div'),input=studioField(host,label,'',paint);
+    input.placeholder='Search words or topics';host.append(results);
+    function paint(){
+      results.replaceChildren();
+      const q=input.value.trim().toLowerCase();
+      const hits=[...index.values()].filter(x=>!exclude(x)&&x.text&&[x.text,...(x.tags||[])].join(' ').toLowerCase().includes(q));
+      if(!hits.length)results.append(el('p','studio-hint','No matches in this volume.'));
+      let start=0;
+      function more(){
+        hits.slice(start,start+12).forEach(x=>{
+          const n=bitGroup(x,index).length;
+          studioButton(results,'+ '+x.text.slice(0,90)+(n>1?' · '+n+' linked bits':''),()=>choose(x)).classList.add('bit-result');
+        });
+        start+=12;if(start<hits.length){const next=studioButton(results,'More',()=>{next.remove();more();});}
+      }more();
+    }paint();
+  }
+  function bitPanel(e,tab){
+    const box=el('dialog','bit-panel');document.body.append(box);
+    let editing=false;
+    box.onclose=()=>box.remove();
+    function leave(){if(!editing||confirm('Discard unsaved wording?'))box.close();}
+    box.oncancel=ev=>{ev.preventDefault();leave();};
+    box.onkeydown=ev=>ev.stopPropagation();
+    function paint(){
+      editing=false;box.replaceChildren();box.scrollTop=0;
+      const header=el('header'),title=tab==='links'?'Linked bits':'Versions';
+      box.setAttribute('aria-label',title);header.append(el('h2',null,title));studioButton(header,'Done',leave);box.append(header);
+      if(tab==='versions')versions();else links();
+    }
+    function commit(){save();bitButtons();paint();}
+    function links(){
+      const group=bitGroup(e);
+      box.append(el('p','studio-hint','Default order for new sets. Changes here leave saved sets alone.'));
+      const bar=bitActions(box);
+      const select=el('select');select.setAttribute('aria-label','Destination set');select.add(new Option('New set',''));
+      (state.sets||[]).forEach(s=>select.add(new Option(s.name||'Untitled set',s.id)));
+      bar.append(select);
+      studioButton(bar,'Add to running order',()=>{
+        let s=(state.sets||[]).find(x=>String(x.id)===select.value);
+        if(!s){
+          const name=prompt('Set name','Untitled set');if(name===null)return;
+          s={id:studioId(),name:name.trim()||'Untitled set',created:Date.now(),bitIds:[]};
+          (state.sets||(state.sets=[])).unshift(s);
+        }
+        addLineup(s,group);box.close();document.getElementById('wbClose').click();
+        setOpen=s.id;paperTab='order';deskRoute('sets');
+      }).classList.add('bit-main');
+      group.forEach((x,i)=>{
+        const row=el('article');box.append(row);
+        row.append(el('strong',null,String(i+1)+(x===e?' · This bit':'')),el('div','bit-copy',x.text));
+        const actions=bitActions(row);
+        if(group.length>1){
+          bitMoves(actions,group,i,()=>{writeGroup(group);commit();});
+          studioButton(actions,'Unlink',()=>{writeGroup([x]);writeGroup(group.filter(y=>y!==x));commit();});
+        }
+        if(x!==e)studioButton(actions,'Develop',()=>{box.close();openWorkbench(x.id,state.bits.includes(x)?'bit':'truth');});
+      });
+      bitSearch(box,'Link another bit',x=>group.includes(x),x=>{
+        const others=bitGroup(x);
+        if(others.length>1&&!confirm('Join all '+others.length+' linked bits to this group?'))return;
+        writeGroup([...new Set(group.concat(others))]);commit();
+      });
+    }
+    function versions(){
+      const variants=e.variants||[];
+      function edit(v){
+        editing=true;box.replaceChildren();box.scrollTop=0;
+        box.append(el('h2',null,v?'Edit alternate':'New alternate'));
+        const label=studioField(box,'Version name',v?v.label:'',()=>{});label.placeholder='Optional label';
+        const copy=studioField(box,'Wording',v?v.text:e.text,()=>{},true);copy.rows=9;
+        const bar=bitActions(box);
+        studioButton(bar,'Save alternate',()=>{
+          if(!copy.value.trim()){copy.focus();return;}
+          const item=v||{id:studioId(),text:e.text,punchlines:(e.punchlines||[]).slice()};
+          item.label=label.value.trim()||'Alternate '+(variants.indexOf(item)<0?variants.length+1:variants.indexOf(item)+1);
+          updatePunchlineText(item,copy.value.trim());
+          if(!v)e.variants=variants.concat(item);
+          e.touched=Date.now();commit();
+        }).classList.add('bit-main');
+        studioButton(bar,'Cancel',paint);label.focus();
+      }
+      studioButton(bitActions(box),'+ New alternate',()=>edit()).classList.add('bit-main');
+      box.append(el('strong',null,'Primary'),el('div','bit-copy',e.text));
+      variants.forEach(v=>{
+        const row=el('article');box.append(row);row.append(el('strong',null,v.label),el('div','bit-copy',v.text));
+        const bar=bitActions(row);studioButton(bar,'Edit',()=>edit(v));
+        studioButton(bar,'Make primary',()=>{
+          const previous={id:studioId(),label:'Previous primary',text:e.text,punchlines:e.punchlines||[]};
+          e.text=v.text;e.punchlines=v.punchlines||[];e.touched=Date.now();variants[variants.indexOf(v)]=previous;
+          devBit.value=e.text;deskBenchShowEntry();renderWbMeta();refreshDevelopTopicSuggestions();commit();
+        });
+        studioButton(bar,'Delete',()=>{if(confirm('Delete this alternate? Saved set copies will stay intact.')){e.variants=variants.filter(x=>x!==v);commit();}});
+      });
+    }
+    paint();box.showModal();
+  }
+  function selectWording(row,v){
+    row.text=v.text;row.label=v.label||'Primary';row.punchlines=(v.punchlines||[]).map(m=>({...m}));
+  }
+  function addLineup(s,entries){
+    const rows=s.lineup||(s.lineup=[]);
+    entries.forEach(e=>{
+      if(rows.some(r=>r.source===e.id))return;
+      const row={source:e.id};selectWording(row,e);rows.push(row);
+    });
+    studioSave(s);
+  }
+  function renderLineup(host,s,p,persist){
+    const rows=s.lineup||(s.lineup=[]),panel=el('section','run-list');
+    host.append(panel);
+    const entries=new Map(studioEntries().map(x=>[x.id,x]));
+    function paint(){
+      panel.replaceChildren();
+      const active=rows.filter(r=>!r.skipped),text=active.map(r=>r.text).join('\n\n');
+      panel.append(el('p','studio-hint','Running order keeps its own copies. Skip bits for this run or pick a different wording. Your draft stays separate.'));
+      panel.append(el('strong',null,active.length+' of '+rows.length+' included · '+deskWordCount(text)+' words'));
+      const tools=bitActions(panel);
+      function pages(){return active.map(r=>({title:s.name||'Set',text:r.text,punchlines:r.punchlines||[]}));}
+      const run=studioButton(tools,'Rehearse',()=>studioRehearse(s,pages()));run.classList.add('bit-main');
+      const slides=studioButton(tools,'Export slides',()=>studioSlides(s,false,false,pages().map(x=>({title:x.title,text:x.text}))));
+      const download=studioButton(tools,'Export text',()=>studioDownload(text,(s.name||'Set').replace(/[^a-z0-9_-]/gi,'_')+'.txt','text/plain;charset=utf-8'));
+      const append=studioButton(tools,'Append to draft',()=>{
+        p.draft+=(p.draft.trim()?'\n\n':'')+text;persist();paperTab='draft';renderSets();
+      });
+      [run,slides,download,append].forEach(b=>b.disabled=!active.length);
+      function changed(){persist();paint();}
+      rows.forEach((row,i)=>{
+        const e=entries.get(row.source),card=el('article',row.skipped?'skipped':'');panel.append(card);
+        const bar=bitActions(card);bar.append(el('strong',null,row.skipped?'Out':String(active.indexOf(row)+1).padStart(2,'0')));
+        bitMoves(bar,rows,i,changed);
+        studioButton(bar,row.skipped?'Include':'Skip',()=>{row.skipped=!row.skipped;changed();});
+        studioButton(bar,'Remove',()=>{if(confirm('Remove this copy from the set?')){rows.splice(i,1);changed();}});
+        if(e){
+          const choices=[e,...(e.variants||[])],select=el('select');select.setAttribute('aria-label','Wording for bit '+(i+1));
+          const match=choices.findIndex(v=>v.text===row.text&&(v.label||'Primary')===row.label);
+          if(match<0)select.add(new Option(row.label+' (saved copy)',''));
+          choices.forEach((v,j)=>select.add(new Option(v.label||'Primary',String(j))));
+          select.value=match<0?'':String(match);select.onchange=()=>{if(select.value!==''){selectWording(row,choices[Number(select.value)]);changed();}};
+          bar.append(select);
+        }else bar.append(el('span','studio-hint',row.label+' · saved copy'));
+        card.append(el('div','bit-copy',row.text));
+      });
+      bitSearch(panel,'Add from Notebook',x=>rows.some(r=>r.source===x.id),x=>{
+        const group=bitGroup(x);
+        if(group.length===1){addLineup(s,[x]);paint();return;}
+        const choice=el('dialog','bit-panel');document.body.append(choice);
+        choice.onclose=()=>choice.remove();
+        choice.append(el('h2',null,'Add to running order'),el('div','bit-copy',x.text));
+        const bar=bitActions(choice);
+        function add(items){choice.close();addLineup(s,items);paint();}
+        studioButton(bar,'Just this bit',()=>add([x]));
+        studioButton(bar,'All '+group.length+' linked bits',()=>add(group));
+        studioButton(bar,'Cancel',()=>choice.close());choice.showModal();
+      });
+    }paint();
+  }
 
   volumeRestoreDraft();
   protectWritingAutofill();
