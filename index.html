@@ -10610,17 +10610,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if(!t||b<=a)return null;
     a+=raw.length-raw.trimStart().length;return {value:value,start:a,end:a+t.length,text:t};
   }
-  function revisionButtons(){var enabled=!!revisionSelection&&!devHighlightOn;revisionNew.disabled=!enabled;revisionUpdate.disabled=!enabled;}
+  function revisionButtons(){revisionAlternate.disabled=devHighlightOn||!revisionPad.value.trim();}
   function revisionTrack(){revisionSelection=revisionRead();revisionButtons();}
   function revisionReset(){revisionSelection=null;revisionButtons();}
-  function revisionGet(){return revisionSelection&&revisionSelection.value===revisionPad.value&&!devHighlightOn?revisionSelection:null;}
-  var revisionNew=studioButton(wbActions,'Save as new',function(){var e=benchFind(),r=revisionGet();if(!e||!r)return;var n={id:uid(),text:r.text,tags:(e.tags||[]).slice(),punchlines:punchlinesInSlice(e.workshopPunchlines||[],r.start,r.end),created:Date.now(),src:e.id};state.truths.unshift(n);if(save()===false){state.truths=state.truths.filter(function(x){return x!==n;});return;}revisionReset();toast('Saved as new entry.');});
-  var revisionUpdate=studioButton(wbActions,'Update original',function(){var e=benchFind(),r=revisionGet();if(!e||!r||!confirm('Replace the original with the selected text?'))return;var marks=punchlinesInSlice(e.workshopPunchlines||[],r.start,r.end);updatePunchlineText(e,r.text);e.punchlines=marks;document.getElementById('wbBit').value=r.text;saveWorkbench();deskBenchShowEntry();revisionReset();});
-  revisionNew.classList.add('revision-action');revisionUpdate.classList.add('revision-action');revisionNew.disabled=true;revisionUpdate.disabled=true;revisionNew.title='Select the passage in Working Notes to save as new';revisionUpdate.title='Select the passage in Working Notes to replace the original';
+  var revisionAlternate=studioButton(wbActions,'Save as alternate',function(){
+    const e=benchFind(),value=revisionPad.value;
+    if(!e||devHighlightOn||!value.trim())return;
+    const selected=revisionSelection&&revisionSelection.value===value?revisionSelection:null;
+    const text=selected?selected.text:value.trim();
+    const start=selected?selected.start:value.length-value.trimStart().length;
+    const previous=e.variants,variants=previous||[];
+    if(variants.some(v=>v.text===text)){toast('Already saved as an alternate.');return;}
+    if(saveWorkbench()===false)return;
+    let n=variants.length+1;
+    while(variants.some(v=>v.label==='Alternate '+n))n++;
+    const touched=e.touched;
+    e.variants=variants.concat({id:studioId(),label:'Alternate '+n,text:text,
+      punchlines:punchlinesInSlice(e.workshopPunchlines||[],start,start+text.length)});
+    e.touched=Date.now();
+    if(save()===false){e.variants=previous;e.touched=touched;return;}
+    bitButtons();toast('Saved as Alternate '+n+'.');
+  });
+  revisionAlternate.classList.add('revision-action');
+  revisionAlternate.disabled=true;
+  revisionAlternate.title='Save selected text or all Working Notes as an alternate';
   ['select','keyup','pointerup','touchend'].forEach(function(name){revisionPad.addEventListener(name,revisionTrack);});
   document.addEventListener('selectionchange',function(){if(document.activeElement===revisionPad)revisionTrack();});
   revisionPad.addEventListener('input',revisionReset);
-  [revisionNew,revisionUpdate].forEach(function(btn){btn.addEventListener('pointerdown',function(){if(document.activeElement===revisionPad){var r=revisionRead();if(r)revisionSelection=r;}});});
+  revisionAlternate.addEventListener('pointerdown',function(){if(document.activeElement===revisionPad)revisionTrack();});
   var simpleOldOpen=openWorkbench;openWorkbench=function(id,k){simpleOldOpen(id,k);var e=benchFind();if(!e)return;var old=wbActions.querySelector('select');if(old)old.remove();simpleSetPicker(wbActions,function(){return (document.getElementById('wbPad').value||e.text).trim();},'Add to Considering…');};
   var originalButton=document.getElementById('deskOriginal');originalButton.onclick=function(){if(!confirm('Edit the original entry?'))return;originalButton.hidden=true;var bit=document.getElementById('wbBit');bit.hidden=false;deskBenchGrow(bit);bit.focus();};
   // Spitball draws from the writer's own topics and explicitly designated premises.
